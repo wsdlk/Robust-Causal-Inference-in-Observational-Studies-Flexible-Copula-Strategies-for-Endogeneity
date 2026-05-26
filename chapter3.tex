@@ -1,0 +1,485 @@
+% --- CHAPTER: GLM Paper ---
+
+\chapter[Endogeneity in Generalized Linear Models]{A Copula-Generated Regressor Approach for Tackling Endogeneity in Generalized Linear Models}
+\label{chapter3}
+
+% Attribution
+\begin{center}
+    \textit{This chapter is based on the work: Zhao, K. \& Xie, H. A Copula-Generated Regressor Approach for Tackling Endogeneity in Generalized Linear Models.}
+\end{center}
+
+\section*{Abstract}
+Causal inference in empirical analyses is frequently challenged by endogeneity. While instrument-free methods like the two-stage copula endogeneity correction (2sCOPE) offer a powerful alternative to instrumental variables, their application has been primarily demonstrated for linear models with continuous outcomes. Many research questions in fields like health economics, however, involve binary, survival, or heavily skewed continuous outcomes, which are more appropriately analyzed using Generalized Linear Models (GLMs). This paper extends the 2sCOPE framework to correct for endogeneity in this broader class of models, an approach we term 2sCOPE-GLM. We detail the necessary adaptations for implementing the two-stage control function procedure within the GLM framework, covering specifications for binary outcomes (Probit models), survival data (Accelerated Failure Time models), and skewed continuous data (Gamma models). We explicitly derive the rescaling factor required for consistent estimation in probit models. The performance of the 2sCOPE-GLM approach is validated through a series of Monte Carlo simulations and illustrated with an empirical application to healthcare cost data. Our findings demonstrate that the 2sCOPE method can be effectively extended beyond standard linear regression to a wide range of non-linear specifications within the GLM family.
+
+\section{Introduction}
+
+In the fields of marketing, economics, and statistics, researchers are interested in understanding the effects of one or more variables of interest on a response variable. Although randomized controlled trials are considered the gold standard \cite{johnson_ghost_2017,anderson_long-run_2004,godes_firm-created_2009}, such experiments are often impractical or due to ethical, logistic, or financial constraints. Consequently, researchers turn to observational data as an alternative. However, endogeneity constitutes a fundamental challenge in these observational studies. That is, correlation between explanatory variables and the error term in a regression model \cite{villas-boas_endogeneity_1999,becher_concept_1992}. This correlation can result from omitted variable bias, measurement errors, or simultaneous causality, leading to biased and inconsistent parameter estimates. Endogeneity obscures the true causal relationships between variables, compromising the validity of statistical inferences.
+
+
+
+To address endogeneity, the instrumental variable (IV) approach has been widely employed. In many health economics and health services research problems, however, standard linear regression is often inappropriate for outcomes like skewed continuous, binary, or survival times, which are better suited to non-linear specifications within the Generalized Linear Model (GLM) framework. In empirical studies, such as Gowrisankaran and Town (1999), who estimate the effect of hospital choice on patient mortality hazard rates, researchers have adapted hazard models to accommodate traditional linear IV methods\cite{gowrisankaran_estimating_1999}. While methods exist to incorporate IVs into these non-linear models, such as Two-Stage Residual Inclusion (2SRI) \cite{terza_two-stage_2008}, such IV-based approaches share a significant practical challenge: the reliance on finding valid instruments. IV approach relies on the existence of valid instrumental variables that are correlated with the endogenous explanatory variable of interest but not with the outcome variable \cite{angrist_mostly_2009}. This reliance poses limitations, as traditional IV methods have additional constraints, particularly when valid instruments are difficult to find or when the instruments are weak, leading to biased estimates \cite{bound_problems_1995, rossi_invited_2014}.
+
+To address the scarcity of appropriate instruments, developing instrument-free methods for correcting endogeneity has become an active field of research, with recent practical guides systematically reviewing these modern advances \cite{qian_practical_2024}. A foundational copula approach was introduced for linear models and had several restrictive requirements\cite{park_handling_2012}. It assumed a normally distributed structural error, required non-normal endogenous regressors for identification, and implicitly assumed independence between the exogenous variables and the copula control function. The parametric two-stage copula endogeneity correction (2sCOPE-GC) method was subsequently developed to relax the non-normality and independence assumptions by jointly modeling the dependence structure between all regressors and the error term. A powerful evolution of this approach is the non-parametric 2sCOPE-np \cite{hu_correcting_2025}, which further enhances robustness by making weaker distributional assumptions. A key advantage of 2sCOPE-np is its resilience to first-stage misspecification by using model-free kernel methods. Furthermore, it relaxes the strict joint tri-Gaussian Copula structure by relying on a more flexible conditional copula model. While the 2sCOPE-np method represents the state-of-the-art in robust, instrument-free estimation, its application and validation have been primarily demonstrated for linear models with continuous outcomes. This leaves a critical gap, as the non-continuous and skewed outcomes that necessitate the GLM framework are precisely where endogeneity is a common concern.
+
+This paper extends and validates the 2sCOPE-np method for the broader GLM family, an approach we term 2sCOPE-GLM. We demonstrate how the two-stage control function procedure can be adapted for various outcome types within the GLM framework, including skewed continuous outcomes (Gamma GLM), binary outcomes (Probit GLM), and survival data (Accelerated Failure Time models). We detail the necessary methodological considerations, such as the derivation of a crucial rescaling factor for consistent estimation in probit models. The performance of the 2sCOPE-GLM approach is validated through a series of Monte Carlo simulations and illustrated with an empirical application to healthcare cost data. Our findings demonstrate that the 2sCOPE method can be effectively extended beyond standard linear regression to a wide range of non-linear specifications within the GLM family.
+
+The rest of the paper is structured as follows. In Section 2, we elaborate on our novel approach 2sCOPE-GLM, detailing its theoretical development in tackling endogeneity. Section 3 evaluates the performance of our method through a series of simulations and an observational study of healthcare cost due to GC use where endogeneity presents.
+
+\section{Methods}
+
+In this section, we formally introduce the foundational elements upon which the \textbf{2sCOPE-GLM} methodology is constructed within the generalized linear models. We approach endogeneity from the perspective of unobservables. Following Terza et al. 2008 \cite{terza_two-stage_2008}, the main, and minimal assumption of the model is that the conditional mean of the outcome \(y\) is given by
+\begin{equation}
+\label{eq:GLM_model}
+E\bigl(Y_i | X_i, Z_i, \xi_i\bigr) = M\Bigl(\mu + X_i \alpha + Z_{i}\beta+ \xi_i\Bigr),
+\end{equation}
+
+where \(M(\cdot)\) is a known function. For simplicity, we assume that \( X_i \) and \( Z_i \) each consist of only a single element; that is,
+Let \( X_i  \) denote a \(1 \times 1\) endogenous regressor, and \( Z_i \) denote a \(1 \times 1\) observable exogenous regressor. Generalizing this framework to accommodate higher-dimensional cases is straightforward.
+
+The correlation between \(X_i\) and \(\xi_i\) is the core of the endogeneity problem, as it violates the exogeneity assumption required in GLM for consistent estimation. By construction, the random error \(e_i\) is defined as
+\[
+e_i = Y_i - M\Bigl(\mu +X_i\alpha + Z_{i}\beta + \xi_i\Bigr),
+\]
+ensuring that
+\[
+E\bigl(e_i\mid X_i, Z_i, \xi_i\bigr)=0.
+\]
+
+Because the unobservable \(\xi\) are omitted in practice and are correlated with the endogenous regressors \(X_i\), direct estimation by regressing \(y\) on \(X_i\) and \(Z_i\) would yield biased estimates of \(\alpha\). If one were to ignore \(\xi\) and estimate model \eqref{eq:GLM_model} using only \(X_i\) and \(Z_i\), the conditional mean would be misspecified as
+\[
+E\bigl(Y_i\mid X_i,Z_i\bigr) = M\Bigl(X_i\alpha + Z_{i}\beta \Bigr).
+\]
+In this case, the omitted component
+\[
+\Delta M_i = M\Bigl(X_i\alpha + Z_{i}\beta  + \xi\Bigr) - M\Bigl(X_i\alpha + Z_{i}\beta \Bigr)
+\]
+becomes part of the error term. That is, the effective error term in the misspecified model is
+\[
+\tilde{e_i} = \Delta M + e_i.
+\]
+Because \(\xi_i\) is correlated with \(X_i\), the term \(\Delta M\) is also correlated with \(X_i\). This violation of the exogeneity condition \(E(\tilde{e_i}\mid X_i,Z_i)=0\) leads to biased and inconsistent estimates of \(\alpha\).
+
+To overcome the endogeneity problem without external instruments, we adopt a copula-generated control function approach. First, instead of imposing the full normality assumption on the unobservable \(\xi_i\), we assume that \(\xi_i\) can be decomposed into two terms:
+\begin{equation}
+\label{eq:hetro_decomposition}
+\xi_i = \tau_i + \upsilon_i,
+\end{equation}
+where \(\tau_i\) is a normally distributed component that is correlated with the endogenous regressor \(X_i\) and is therefore the source of the endogeneity, and \(\upsilon_i\) is a non-parametric random noise term that is assumed to be uncorrelated with \(X_i\). As the model includes an intercept, we assume without loss of generality that the error components $\tau_i$ and $\upsilon_i$ have a mean of zero, since any non-zero mean is captured by the constant term. Under this decomposition, the full structural error \(\xi_i\) is not required to be normally distributed, as the distribution of \(\upsilon_i\) is left unspecified. The model in Equation~\eqref{eq:GLM_model} can be rewritten as
+\begin{equation}
+\label{eq:GLM_model_decomposed}
+E\bigl(Y_i | X_i, Z_i, \tau_i, \upsilon_i\bigr) = M\Bigl(\mu + X_i \alpha + Z_{i}\beta+ \tau_i + \upsilon_i\Bigr).
+\end{equation}
+
+Therefore, the endogeneity problem arises from the correlation between \(X_i\) and \(\tau_i\), while \(\upsilon_i\) is independent of \(X_i\). A natural way to address the endogeneity problem is to explicitly account for the dependence between the endogenous regressor \(X_i\) and the \(\tau_i\) given the exogenous regressors \(Z_i\) in the estimation. To model the cumulative joint distribution of \(\tau_i\) and \(X_i\) given the exogenous regressors \(Z_i\), \(F_{\theta,\phi, \gamma}((X_i,\tau_i)|Z_i)\) where \(\theta\), \(\phi\) are the parameters that govern the marginal disributions of $X_i|Z_i$ and $\tau_i|Z_i$ respectively, and \(\gamma\) are the parameters that govern the dependence structure between \(X_i\) and \(\tau_i\). This joint distribution can be complex, we employ a copula approach. Copulas are functions that couple multivariate distribution functions to their marginal distribution functions \cite{nelsen_introduction_2006}. They allow us to model the dependence structure separately from the marginal distributions. Specifically, the joint distribution can be expressed as
+\[F_{\theta,\eta, \gamma}((X_i,\tau_i)|Z_i) = C_{\gamma}(F_{\theta}(X_i|Z_i), F_{\eta}(\tau_i|Z_i))=
+C_{\gamma}(F_{\theta}(X_i|Z_i), F_{\eta}(\tau_i)),\]
+
+where \(C_{\gamma}(\cdot,\cdot)\) is a copula function parameterized by \(\gamma\). The second equality follows from the assumption \(Z_i\) is exogenous so that \(\tau_i\) is independent of \(Z_i\). Here, \(F_{\theta}(X_i|Z_i)\) and \(F_{\eta}(\tau_i|Z_i)\) are the marginal conditional distributions of \(X_i\) and \(\tau_i\) given \(Z_i\), respectively.
+
+One popular choice for the copula function is the Gaussian copula due to several key advantages. A primary strength is its robustness. Because the Gaussian copula depends only on the rank-order of the data, it separates the modeling of the dependence structure from the modeling of the marginal distributions. This allows it to flexibly handle variables that are non-normal, skewed, or truncated without requiring the researcher to specify a parametric form for their marginals, which preserves key distributional features critical for model identification. Furthermore, the Gaussian copula is computationally scalable. Its dependence structure is defined by a single correlation matrix, making it more parsimonious and computationally tractable for high-dimensional problems compared to more complex copula families.
+
+The key assumption is that the dependence between the endogenous regressor $X_i$ and the unobserved endogenous error component $\tau_i$ can be described by a Gaussian copula, conditional on the exogenous variables $Z_i$. This procedure relies on constructing a control function derived from the quantile-transformed conditional probability of the endogenous variable and and the unobserved endogenous error component. Specifically, we define the latent (transformed) variables as:
+\[
+\tilde{C_i} = \phi^{-1}\bigl(F_{\theta}(X_i|Z_i)\bigr),\quad \tilde{\tau_i} = \phi^{-1}\bigl(F_{\eta}(\tau_i)\bigr).
+\]
+
+where $\phi^{-1}(\cdot)$ is the inverse of the standard normal CDF. Under the conditional Gaussian copula assumption, this control function $(C_i)^*$ and the latent error term $\tilde{\tau}_i=\phi^{-1}(F(\tau_i))$ are jointly bivariate normal. This framework allows us to derive the control function without making restrictive assumptions about the relationship between $X_i$ and $Z_i$. Under the Gaussian copula assumption, we assume that the latent (transformed) variables are jointly normally distributed:
+\begin{equation}
+\label{eq:GaussianCopula}
+\begin{pmatrix}\tilde{C_i}\\[1mm]\tilde{\tau_i}\end{pmatrix} \sim N\!\left(
+\begin{pmatrix}0\\[1mm]0\end{pmatrix},\,
+\begin{pmatrix}
+1 & \rho_{X,\tau}\\[1mm]
+\rho_{X,\tau} & 1
+\end{pmatrix}
+\right).
+\end{equation}
+In this formulation, the non-zero correlation \(\rho_{X,\tau}\) captures the dependence between the endogenous regressor \(X_i\) and the unobservables \(\xi_i\) (the source of endogeneity).
+
+The joint Gaussian distribution in Equation~\eqref{eq:GaussianCopula} can be rewritten in triangular (Cholesky) form. For example, one may show that
+\begin{equation}
+\label{eq:GaussianCopula_rewritten}
+\begin{pmatrix}\tilde{C_i}\\[1mm]\tilde{\tau_i}\end{pmatrix}
+=  \begin{pmatrix}
+1 & 0 \\[1mm]
+\rho_{X,\tau} & \sqrt{1-\rho_{X,\tau}^2}
+\end{pmatrix}
+\begin{pmatrix}
+\omega_{1,i}\\[1mm]\omega_{2,i}
+\end{pmatrix},
+\end{equation}
+where
+\[
+\begin{pmatrix}
+\omega_{1,i}\\[1mm]\omega_{2,i}
+\end{pmatrix} \sim N\!\left(
+\begin{pmatrix}
+0\\[1mm]0
+\end{pmatrix},\,
+\begin{pmatrix}
+1 & 0 \\[1mm]
+0 & 1
+\end{pmatrix}
+\right).
+\]
+In particular, given the above joint normal distribution for \((\tilde{C_i},\tilde{\tau_i})\) in ~\eqref{eq:GaussianCopula_rewritten} and \(\tau_i=\sigma_{\tau}\tilde{\tau_i}\) where \(\sigma_{\tau}\) is the scale of \(\tau_i\), we can derive the correlation between \(X_i\) and \(\xi_i\) as
+\[\rho_{X,\xi} = \text{cor}(X_i,\xi_i) = \text{cor}(X_i,\tau_i) = \sigma_{\tau}\rho_{X,\tau}.
+\]
+
+and $\tau_i$ can be expressed as a function of the latent variable \(\tilde{C_i}\) and an independent error term \(\omega_{2,i}\):
+\[
+\tau_i = \sigma_{\tau}\tilde{\tau_i} = \sigma_{\tau}\rho_{X,\tau}\tilde{C_i} + \sigma_{\tau}\sqrt{1-\rho_{X,\tau}^2}\omega_{2,i}.
+\]
+
+
+Hence, the structural model in Equation~\eqref{eq:GLM_model} can be expressed as
+
+\begin{align}
+\label{eq:full_model_decomposed}
+E\bigl(Y_i | X_i, Z_i, \tau_i, \upsilon_i\bigr) &= M\Bigl(\mu + X_i \alpha + Z_{i}\beta+ \tau_i + \upsilon_i\Bigr) \nonumber \\
+&= M\Bigl(\mu + X_i \alpha + Z_{i}\beta+ \sigma_{\tau}\rho_{X,\tau}\tilde{C_i} + \sigma_{\tau}\sqrt{1-\rho_{X,\tau}^2}\omega_{2,i} + \upsilon_i\Bigr).
+\end{align}
+
+where we define the new composite error term as
+
+\[
+\zeta_i = \sigma_{\tau}\sqrt{1-\rho_{X,\tau}^2}\omega_{2,i} + \upsilon_i.
+\]
+
+By recovering the latent influence of $\xi$ through the control function \(\tilde{C_i}\) , we can correct for the endogeneity bias. Thus, we can estimate the following augmented regression model:
+\begin{equation}
+\label{eq:2SCope_augumented_rewritten}
+E\bigl(Y_i | X_i, Z_i, \hat{\tilde{C_i}}_i\bigr) = M\Bigl(\mu + X_i \alpha + Z_{i}\beta+ \lambda \tilde{C_i} + \zeta_i\Bigr),
+\end{equation}
+Here, the parameter $\lambda$ quantifies the systematic effect of the omitted confounders on $y$ via their influence on $X_i$, while $\zeta_i$ captures the remaining variation induced by these confounders. The key is that the conditional distribution \(F_{\theta}(C_i)\) is unknown and can be estimated non-parametrically. Following the 2sCOPE-np approach \cite{hu_correcting_2025}, we estimate \(F_{\theta}(C_i)\) using a non-parametric kernel method. Therefore, the control function \(\tilde{C_i}\) can be estimated as
+\[\hat{\tilde{C_i}} = \phi^{-1}\bigl(\hat{F}(X_i|Z_i)\bigr),\]
+where \(\hat{F}(X_i|Z_i)\) is the non-parametric kernel estimate of the conditional distribution \(F_{\theta}(X_i|Z_i)\).
+
+
+A key distinction among the models considered in this work is that continuous outcome models and AFT models do not employ a nonlinear link function. In continuous models the identity link is used, and in AFT models a log transformation is applied to the survival time. Consequently, the error term enters additively in both cases. That is, whether for continuous outcomes or AFT models, the overall error distribution is completely specified. As a result, any extra variability from unobserved confounders (embodied in \(\zeta_i\)) is naturally absorbed into the overall error term, and no further random effect is required once \(\hat{\tilde{C_i}}_i\) is included. While, in probit models, the link function is the standard normal CDF, which is nonlinear. This nonlinearity introduces a scaling issue that must be addressed to ensure consistent estimation of the parameter \(\alpha\). Specifically, in probit models, the variance of the error term is fixed at 1 for identification purposes. However, when we include the control function \(\tilde{C_i}\) in the model, it alters the variance of the composite error term \(\lambda \tilde{C_i} + \zeta_i\). To correct for this and ensure that the variance of the error term remains 1, we need to rescale the coefficient \(\alpha\) by a factor that accounts for this change in variance to maintain the integrity of the probit model's assumptions.
+
+\section{Simulation Study}
+\label{sec:examples}
+
+Our approach was evaluated using both simulated and real-world datasets. To gauge the performance of the proposed method, we carried out Monte Carlo simulations, with particular emphasis on scenarios involving correlated regressors within the framework of GLM.
+
+\subsection{Skewed Continuous Outcomes: Gamma Regression}
+
+In the simulation study, we investigated the effectiveness of the 2sCOPE-GLM approach in addressing endogeneity for a skewed continuous outcome. The simulation was structured to evaluate the bias introduced by endogenous regressors, comparing the performance of Gamma regression and 2sCOPE-GLM. The data-generating process (DGP) is summarized below:
+
+\begin{equation}
+\label{eq:GaussianCopula_simulation}
+\begin{pmatrix}
+\tilde{X}_i \\[1mm]
+\tilde{Z}_i \\[1mm]
+\tilde{\xi}_i
+\end{pmatrix} \sim N\left(
+\begin{pmatrix}
+0 \\
+0 \\
+0
+\end{pmatrix},
+\begin{pmatrix}
+1 & 0.4 & \rho_{x\xi} \\
+0.4 & 1 & 0 \\
+ \rho_{x\xi}  & 0 & 1
+\end{pmatrix}
+\right)
+\end{equation}
+
+Where \( \tilde{X}_i  = \phi^{-1}(H(X_i)) \), \( \tilde{Z}_i = \phi^{-1}(L(Z_i)) \), and \(\tilde{\xi}_i = \phi^{-1}(G(\xi_i)) \). \( \xi_i^* \) and \( X_i^* \) are correlated, with \( \rho_{x\xi} \) ranging from 0.1 to 0.9, representing different levels of endogeneity.
+
+\( H(\cdot) \), \( L(\cdot) \), and \( G(\cdot) \) representing the marginal CDFs of \( X_i \), \( Z_i \), and \( \xi_i \), respectively. Therefore, the latent variables \( \tilde{X}_i \), \( \tilde{Z}_i \), and \( \tilde{\xi}_i \) are standard normally distributed and their original variables can be recovered through the inverse CDF transformation:
+\begin{eqnarray}
+\xi_i & = & G^{-1}(U_{\xi,i})=G^{-1}(\phi(\xi_i^*))=\phi^{-1}(\phi(\xi_i^*))=\xi_i^*,\\
+X_i & = & H^{-1}(U_{X,i})=H^{-1}(\phi(\tilde{X}_i)),\\
+Z_i & = & L^{-1}(U_{Z,i})=L^{-1}(\phi(\tilde{Z}_i))
+\end{eqnarray}
+
+In this simulation, \( X_i \) follows a 50/50 mixture of two normal distributions: \( N(-2, 1) \) and \( N(2, 1) \). The exogenous regressor \( Z_i \) is generated from an Exponential distribution with a rate parameter of 5.
+Finally, the outcome variable $Y_i$ is generated from a additive process designed to be compatible with a Gamma GLM with an identity link:
+\begin{equation}
+Y_i = \mu + X_i \alpha + Z_{i}\beta + \xi_i= 20 + 1 \cdot X_i + 1 \cdot Z_i + \xi_i
+\end{equation}
+where a large intercept ($\beta_0$) is used to ensure the outcome $Y_i$ is positive. For this study, the true parameters were set to $\beta_0=20$, $\alpha=1$, and $\beta_2=1$.
+
+We employ two estimation methods to evaluate the performance: (1)a Naive Gamma GLM with an identity link, which ignores endogeneity, (2) the proposed 2sCOPE-GLM which uses a non-parametric first stage to generate a control function and an identity link in the second-stage Gamma GLM. For each scenario, we set the sample size \( T = 3000 \), and generate 100 datasets as replicates following the DGP specified in Equation \eqref{eq:GaussianCopula_simulation}. Table \ref{table:estimates-methods} summarizes the simulation results across the four methods. To assess estimation bias, we use the 'tbias' metric, which is defined as the ratio of the absolute deviation between the mean of the sampling distribution and the true parameter value, to the standard error of the parameter estimate \cite{park_handling_2012} which reflects the magnitude of bias in relation to the sampling error.
+
+\begin{table}[h]
+  \centering
+  \caption{Simulation results for Skewed Continuous Outcome (Gamma, Identity Link)}
+  \label{table:estimates-methods}
+  % Using siunitx for better alignment and rounding
+  \sisetup{round-mode=places, round-precision=3}
+  \begin{tabular}{l
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=2.3]
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]}
+  \toprule
+  & \multicolumn{3}{c}{Naive Gamma GLM} & \multicolumn{3}{c}{2sCOPE-np GLM} \\
+  \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+  $\rho_{x\xi}$ & {Est} & {SE} & {tbias} & {Est} & {SE} & {tbias} \\
+  \midrule
+  0.1 & 1.048 & 0.009 & 5.466  & 0.999 & 0.030 & 0.035 \\
+  0.2 & 1.102 & 0.009 & 10.797 & 0.999 & 0.037 & 0.039 \\
+  0.3 & 1.151 & 0.008 & 19.591 & 0.996 & 0.036 & 0.119 \\
+  0.4 & 1.201 & 0.008 & 25.812 & 0.996 & 0.031 & 0.134 \\
+  0.5 & 1.252 & 0.008 & 31.402 & 0.992 & 0.032 & 0.234 \\
+  0.6 & 1.302 & 0.007 & 43.649 & 0.992 & 0.028 & 0.306 \\
+  0.7 & 1.354 & 0.006 & 56.929 & 0.986 & 0.027 & 0.500 \\
+  0.8 & 1.406 & 0.005 & 74.079 & 0.991 & 0.026 & 0.358 \\
+  0.9 & 1.456 & 0.004 & 111.942 & 0.986 & 0.027 & 0.544 \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+In this simulation study, with the true coefficient $\alpha$ set at 1, the results clearly demonstrate the strengths of the 2sCOPE-GLM approach. Across varying levels of \( \rho_{x\xi} \) , the method consistently provides estimates that converge closely to the true parameter value, indicating its robustness in mitigating endogeneity and producing unbiased estimates.
+
+Naive Gamma GLM consistently yielded biased estimates of $\alpha$ across all levels of endogeneity, with the bias becoming more pronounced as the correlation between the endogenous regressor and the unobserved confounder increased from 0.1 to 0.9. For instance, the estimate (Est) was 1.048 at $\rho_{x\xi}=0.1$ and 1.456 at $\rho_{x\xi}=0.9$.
+
+In contrast, the proposed 2sCOPE-GLM method proves to be the most robust across all endogeneity levels. For instance, at $\rho_{x\xi}=0.1$, the estimate is 0.999 with a tbias of 0.035, while at $\rho_{x\xi}=0.9$, the estimate is 0.986 with a tbias of 0.544.
+
+\subsection{Survival Outcome Model}
+Many studies seek to understand the relationship between a treatment and a survival outcome. For example, in the context of healthcare, researchers often aim to assess the impact of a specific treatment on patient survival times or the effect of hospital choice on patient mortality (Gowisankaran and Town (1999)). However, the presence of endogeneity in treatment assignment can complicate this analysis. Such a survival outcome model can be specified as a special case of the proposed 2sCOPE-GLM modeling framework.
+
+Survival times are generated under an accelerated failure time (AFT) specification. In particular, the DGP is given by
+\begin{equation}
+\log(T_i) = \mu + X_i \alpha + Z_{i}\beta + \xi_i= 1 + 1 \cdot X_i + (-1) \cdot Z_i + \xi_i
+\end{equation}
+where \(T_i\) is the survival time for subject \(i\), \(X_i\) denotes the endogenous regressor, \(Z_i\) is an exogenous covariate, and \(\xi_i\) is assumed to be the normally distributed unobservable.
+
+Censoring is introduced by generating random censoring times \(C_i\) from an exponential distribution with \(\text{rate 0.3}\) , which controls the overall censoring proportion. The observed survival time is then computed as the minimum of the true survival time and the censoring time, \(T_i^{\text{obs}} = \min(T_i, C_i)\) with an event indicator \(\delta_i=I(T_i\leq C_i)\) where the censoring time is assumed to be independent of the survival time conditional on the covariates.
+
+The estimation procedure follows the 2sCOPE-GLM approach \eqref{eq:2SCope_augumented_rewritten}. The second stage involves fitting the following log-linear model for the survival time $T_i$:
+\begin{equation}
+\log(T_i) =  \mu + X_i \alpha + Z_{i}\beta + \lambda \hat{\tilde{C_i}} + \zeta_i,
+\end{equation}
+where \(\hat{\tilde{C_i}} \) is estimated control function from the first stage and \(\zeta_i\) is a new error term. The additive error structure on the log scale allows the inclusion of \(\hat{\tilde{C_i}} \) to directly correct for endogeneity. Censoring is handled via standard methods for AFT models, and estimation can be carried out by maximum likelihood (for example, using the \texttt{survreg} function with a lognormal distribution in R). This two-stage approach, therefore, extends the 2sCOPE-GLM methodology to survival outcomes while accommodating the censoring features of survival data.
+
+\begin{table}[h]
+  \centering
+  \caption{Simulation results across Methods (Survival Outcome)}
+  \label{table:estimates-survival-methods}
+  % Using siunitx for better alignment and rounding
+  \sisetup{round-mode=places, round-precision=3}
+  \begin{tabular}{l
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=2.3]
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]}
+  \toprule
+  & \multicolumn{3}{c}{Naive AFT} & \multicolumn{3}{c}{2sCOPE-GLM} \\
+  \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+  $\rho_{x\xi}$ & {Est} & {SE} & {tbias} & {Est} & {SE} & {tbias} \\
+  \midrule
+  0.1 & 1.047 & 0.013 & 3.519 & 0.990 & 0.044 & 0.226 \\
+  0.2 & 1.102 & 0.015 & 6.686 & 1.008 & 0.048 & 0.171 \\
+  0.3 & 1.154 & 0.016 & 9.716 & 0.998 & 0.048 & 0.050 \\
+  0.4 & 1.206 & 0.017 & 11.871 & 0.999 & 0.043 & 0.020 \\
+  0.5 & 1.266 & 0.016 & 16.426 & 1.010 & 0.039 & 0.249 \\
+  0.6 & 1.319 & 0.017 & 18.968 & 1.008 & 0.047 & 0.180 \\
+  0.7 & 1.386 & 0.014 & 28.435 & 1.014 & 0.042 & 0.332 \\
+  0.8 & 1.459 & 0.016 & 28.251 & 1.011 & 0.039 & 0.276 \\
+  0.9 & 1.545 & 0.012 & 45.349 & 1.029 & 0.039 & 0.743 \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+  The simulation results for the survival outcome model, presented in Table \ref{table:estimates-survival-methods}, demonstrate the performance of four estimation methods under varying levels of endogeneity ($\rho_{xe}$). The true coefficient $\alpha$ was also set to 1.
+
+The Naive AFT model, which ignores both endogeneity and non-linearity, yielded biased estimates. The estimated coefficient (Est) ranged from  1.047 (tbias = 3.519) at $\rho_{xe}=0.1$ to 1.545 (tbias = 45.349) at $\rho_{xe}=0.9$, showing more pronounced bias as endogeneity increased.
+
+The proposed 2sCOPE-GLM method, which addresses both endogeneity , yielded consistent estimates at all endogeneity levels. Estimates were consistently close to the true value of 1 , ranging from 0.990 (tbias = 0.044) at $\rho_{xe}=0.1$ to 1.029 (tbias = 0.743) at $\rho_{xe}=0.9$.
+
+\subsection{Binary Outcome Model}
+
+For many health applications, outcomes are binary (e.g., disease occurrence, treatment success). In such settings, endogeneity poses a significant challenge to causal inference. To demonstrate the effectiveness of 2sCOPE-GLM with binary outcomes, we conducted a simulation study within the probit model framework.
+
+The latent structural model for the continuous outcome underlying the binary response is specified as:
+\begin{equation}
+\label{eq:binary latent true model}
+  Y_i^* = \mu + X_i \alpha + Z_{i}\beta + \xi_i= 1 + 1 \cdot X_i + (-1) \cdot Z_i + \xi_i\quad \xi_i\sim N(0,1),
+\end{equation}
+where $Y_i^*$ represents the unobserved latent outcome, $X_i$ is the endogenous regressor, $Z_i$ is an observable exogenous regressor, and $\xi_i$ is the unobservable confounder. The observed binary outcome is determined by its latent counterpart:
+\begin{equation}
+  Y_i = \mathbb{I}\{Y_i^* > 0\}.
+\end{equation}
+
+The probability of observing $Y_i=1$ is:
+\[
+\Pr(Y_i=1 \mid X_i,Z_i,\xi_i) = \Phi\Bigl(1 + 1 \cdot X_i + (-1) \cdot Z_i + \xi_i\Bigr),
+\]
+
+In accordance with the gaussian copula specified in \eqref{eq:GaussianCopula_simulation}, we generate data with endogeneity where the latent variables $(X_i^*,Z_i^*,\xi_i^*)$ from a multivariate normal distribution.
+
+To address endogeneity in binary response models, we follow the 2sCOPE-GLM framework procedure.$\hat{\tilde{C_i}}$ is then used as a control function in the second-stage probit model. The second-stage model is specified as:
+\begin{equation}
+\label{eq:augmented_probit}
+\Pr(Y_i=1 \mid X_i,Z_i,\hat{\tilde{C_i}},\zeta_i) = \Phi\Bigl(\mu + X_i \alpha + Z_{i}\beta + \lambda \hat{\tilde{C_i}} + \zeta_i\Bigr),
+\end{equation}
+Estimation is performed using maximum likelihood methods, for example (glm function with probit link in R). It is important to note that in probit models, coefficients are identified only up to a scale factor because the variance of the underlying latent error term is normalized to one for estimation. In this study, the estimated model assumes an error ($\zeta_i$) variance of 1. However, the true error \(\zeta_i\) has variance \(\sigma_\zeta^2\). That is:
+\[
+Y_i^* = \hat{\mu} + X_i\hat{\alpha}  + Z_i\hat{\beta} + \hat{\lambda} \hat{\tilde{C_i}} + \zeta_{i}, \quad \text{with} \quad \zeta_{\text{i}} \sim N(0, \sigma_\zeta^2).
+\]
+ Therefore, the estimated coefficients are scaled as:
+\[
+\hat{\alpha}  = \frac{\alpha}{\sigma_\zeta}, \quad \hat{\lambda} = \frac{\lambda}{\sigma_\zeta},
+\]
+
+To recover the true coefficients, the estimated coefficients must be rescaled by \(\sigma_\zeta\):
+\[
+\alpha = \hat{\alpha}  \cdot \sigma_\zeta
+\]
+The challenge lies in estimating \(\sigma_\zeta\). We start from the variance decomposition of the original error term $\xi_i$ from the true data generating process \eqref{eq:binary latent true model}, where $\text{Var}(\xi_i)=1$:
+\[
+\text{Var}(\xi_i) = \lambda^2\,\text{Var}(\hat{\tilde{C_i}}) + \text{Var}(\zeta_i) \implies 1 = \lambda^2\,\sigma_{\hat{\tilde{C_i}}}^2 + \sigma_{\zeta}^2.
+\]
+By substituting the relationship $\lambda = \hat{\lambda} \cdot \sigma_\zeta$ into this equation, we can solve for $\sigma_\zeta$:
+\begin{align*}
+1 &= (\hat{\lambda}\sigma_\zeta)^2\sigma_{\hat{\tilde{C_i}}}^2 + \sigma_\zeta^2 \\
+1 &= \sigma_\zeta^2(\hat{\lambda}^2\sigma_{\hat{\tilde{C_i}}}^2 + 1) \\
+\sigma_\zeta^2 &= \frac{1}{1 + \hat{\lambda}^2 \sigma_{\hat{\tilde{C_i}}}^2}.
+\end{align*}
+Thus, the scaling factor can be computed using the estimated coefficient $\hat{\lambda}$ and the variance of the control function $\sigma_{\hat{\tilde{C_i}}}^2$ obtained from  the first-stage non-parametric estimation, enabling the recovery of the true coefficient $\alpha = \hat{\alpha}  \cdot \sigma_\zeta$.
+
+
+\begin{table}[h]
+  \centering
+  \caption{Simulation results across Methods (Binary Outcome, Probit Link)}
+  \label{table:estimates-binary-probit-methods}
+  % Using siunitx for better alignment and rounding
+  \sisetup{round-mode=places, round-precision=3}
+  \begin{tabular}{l
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=2.3]
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]}
+  \toprule
+  & \multicolumn{3}{c}{Naive Probit GLM} & \multicolumn{3}{c}{2sCOPE-GLM} \\
+  \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+  $\rho_{x\xi}$ & {Est} & {SE} & {tbias} & {Est} & {SE} & {tbias} \\
+  \midrule
+  0.1 & 1.057 & 0.039 & 1.467 & 1.001 & 0.106 & 0.008 \\
+  0.2 & 1.126 & 0.041 & 3.095 & 1.006 & 0.106 & 0.059 \\
+  0.3 & 1.191 & 0.043 & 4.498 & 0.992 & 0.115 & 0.066 \\
+  0.4 & 1.314 & 0.044 & 7.152 & 1.015 & 0.177 & 0.087 \\
+  0.5 & 1.442 & 0.058 & 7.565 & 1.014 & 0.181 & 0.077 \\
+  0.6 & 1.643 & 0.074 & 8.709 & 1.033 & 0.224 & 0.146 \\
+  0.7 & 1.962 & 0.089 & 10.796 & 1.065 & 0.253 & 0.256 \\
+  0.8 & 2.607 & 0.134 & 11.952 & 1.055 & 0.289 & 0.192 \\
+  0.9 & 5.290 & 0.429 & 10.008 & 1.087 & 0.344 & 0.253 \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+
+Table~\ref{table:estimates-binary-probit-methods} presents the simulation results for the binary outcome model (Probit Link), where the true coefficient $\alpha$ was 1.
+
+The Naive Probit (GLM) model, ignoring both endogeneity and non-linearity, exhibits substantial bias that increases dramatically with the level of endogeneity ($\rho_{xe}$). The estimated coefficient (Est) ranges from 1.057 (SE=0.039) at $\rho_{xe}=0.1$ to a severely biased 5.290 (SE=0.429) at $\rho_{xe}=0.9$. The escalating tbias (from 1.467 to 10.008) clearly indicates the estimates are biased.
+
+The proposed 2sCOPE-GLM method, handling both endogeneity (via the control function)  after appropriate rescaling, demonstrates the best performance. The estimates consistently remain close to the true value of 1 across all endogeneity levels, ranging from 0.992 to a peak of 1.087. This accuracy is confirmed by the low tbias values (generally below 0.5).
+
+\section{Empirical Application}
+
+In order to illustrate the 2sCOPE-GLM approach, we investigated the healthcare cost due to GC using administrative data from BC. Systemic lupus erythematosus (SLE) is a serious chronic autoimmune disease that adversely affects multiple organ systems in the body. Consequently, treating SLE can be costly, with a reported average mean annual costs ranging from \$13,735 to \$20,926 (standardized to Canadian dollars) due to SLE \cite{slawsky_structured_2011,kabadi_health_2018,turchetti_systemic_2012}. GC is often prescribed to SLE patients as a cornerstone treatment to manage the symptoms of SLE and control the severity of flares. Previous observational studies investigating healthcare cost due to GC in SLE patients using administrative data have assumed GC dosage is exogenous. However,  GC is endogenous because there are important variables not captured in administrative data, such as health status, BMI and smoking.
+If endogeneity is not accounted for, the estimated impact of GC on healthcare costs may be biased, leading to erroneous conclusions.
+
+\subsection{Data Source}
+Universal healthcare coverage is available for all residents of British Columbia, Canada. Population Data BC includes data on all provincially funded healthcare service data from January 1, 1990, to December 31, 2022, including all registration information on healthcare professional visits, hospitalizations, cancer registry, vital statistics, and all dispensed medications (PharmNet) in outpatient settings for all BC residents since January 1, 1996 \cite{noauthor_data_nodate}. Several population-based studies have been successfully conducted using Population Data BC \cite{zhao_increased_2021,lacaille_use_2008,zhou_has_2022}.
+
+\subsection{Sample Selection}
+This observational, retrospective cohort study with incident SLE patients was conducted using the administrative data through Population Data BC. The case definition of incident SLE included the following:
+\begin{enumerate}
+    \item age $\geq$ 18 years;
+    \item two principal International Classification of Disease, Ninth Revision, Clinical Modification (ICD-9-CM 710.0) or ICD Tenth Revision, Clinical Modification (ICD-10-CM M32.1, M32.8, M32.9) codes for SLE at least two months apart within two years from any type of physician or hospital visit; and
+    \item no SLE diagnosis in a seven-year run-in period before the first ICD code for SLE to ensure incident SLE cases.
+\end{enumerate}
+99.4\% of the SLE patients had at least one of the two ICD codes diagnosed by rheumatologists or from the hospitalization dataset \cite{li_impact_2021}. This definition has 97.6\% sensitivity and 97.5\% positive predictive value in the Swedish registry data \cite{arkema_case_2016}. The date of the second ICD in the pair of ICD codes to confirm SLE was defined as the SLE diagnosis date. Once a patient was confirmed to have an SLE incident, a lookback algorithm was applied to search for SLE-related resource use in the patient’s history. The date of the first-ever ICD code for SLE was defined as the index date, which was the start of the study follow-up for an SLE patient.
+
+\subsection{Covariate, Exposure and IV Assessment}
+Baseline covariates were assessed within 12 months before the index date. Covariates included prior hospitalized infections before the index date, gender, age, the modified Romano Charlson comorbidity index for administrative data\cite{deyo_adapting_1992}, baseline medication use categorized as ever use or never use (fibrates, statins, anti-diabetic medications, anticoagulant therapy, other cardiovascular (CVD) drugs, non-steroid anti-inflammatory drugs [NSAIDs], hormone replacement therapy [HRT], cyclooxygenase-2 [Cox-2] inhibitors, and oral contraceptives), comorbidities (hypertension, cerebrovascular disease, alcoholism, ischemic heart disease, myocardial infarction, congestive heart failure, depression, malignancy, and chronic obstructive pulmonary disease [COPD]-related diseases), and health resource utilization (number of outpatient visits and hospitalizations).
+
+To ensure standardized comparison across different GC formulations, the per-patient cumulative annual dose of glucocorticoids (GCs) was adapted from \citet{lacaille_use_2008}. Systemic GCs were identified using a validated list of 121 Drug Identification Numbers/Product Identification Numbers, which provides prednisone equivalent dosages per unit (mg). For each prescription, the prednisone equivalent dosage was calculated as the quantity dispensed multiplied by the prednisone equivalent per unit. The annual dose per patient was obtained by summing these dosages for all prescriptions within one year post-index date:
+\begin{equation}
+\text{Annual Dose of GC} = \sum (\text{Quantity Dispensed} \times \text{Prednisone Equivalent per Unit})
+\end{equation}
+
+To account for confounding in the association between GC use and outcomes in systemic lupus erythematosus patients, an instrumental variable was derived. Recent research has demonstrated significant disparities among physicians in their preference for prescribing GC in comparison to non-selective nonsteroidal anti-inflammatory drugs (NSAIDs) and physician preferences have been used as an IV in several pharmacoepidemiological studies \cite{boef_physicians_2016,brookhart_evaluating_2006}. Physician preference, though not directly observable in administrative data, is constructed using a multi-step process. First, for each SLE patient, all physicians who prescribed GC to them during the follow-up period after the index date are identified. To meet the exclusion restriction required for a valid IV, data on GC prescriptions from these physicians before the index date are then gathered. For each physician, the cumulative GC dosage prescribed to non-SLE patients before the index date is calculated. This approach ensures that the IV reflects the physicians' prescribing preference of GC prior to the index date, based on their prescription history.
+
+\subsection{Healthcare Costs}
+All Healthcare costs during the post-index period were computed, including medication, outpatient, and hospitalization expenses. SLE patients were followed from their index date until death, de-registration , or December 31, 2023, whichever occurred first. All healthcare use since index date was included, regardless of reason (i.e., not limited to SLE-related care), and the costs were summed for each SLE patient over the follow-up to capture total healthcare expenses. The annual healthcare costs were computed by dividing the total costs by the duration of follow-up in years.
+
+Following the McCormick et al. \cite{mccormick_socioeconomic_2020}, costs were computed in accordance with guidelines issued by Canada's health technology assessment agency \cite{noauthor_guidelines_nodate}. Specifically, the outpatient cost is directly captured by the amount paid to the practitioner. The costs for medication, available in PharmNet, include both the complete drug cost and the dispensing fee. Costs for inpatient and day-case hospitalizations were calculated using the Canadian Institute for Health Information's (CIHI) well-established case-mix methodology. In this methodology, the resource intensity weight (RIW) of each hospitalization represents the relative resource use compared to the provincial average (an RIW of 1.0 corresponds to average resource use). The RIW is multiplied by the cost of a standard hospitalization in British Columbia to estimate the total inpatient and hospitalization cost for each calendar year. All costs were adjusted for inflation using the Canadian Consumer Price Index for each calendar year and reported in 2023 Canadian dollars.
+
+\subsection{Results}
+We model the healthcare costs with endogenous Annual Dose of GC  using the proposed  2sCOPE-GLM method to estimate the regression parameters. To preserve a direct, additive interpretation of the coefficients, we specify a Gamma GLM with an identity link. The model is formalized as follows:
+
+\begin{equation}
+E[Y_i] = \mu + X_i \alpha + \sum_{j=1}^{p} Z_{ij}\beta_{j} + \xi_i,
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $\text{Y}_{i}$ represents the annual healthcare cost.
+    \item $\text{X}_{i}$ denotes the cumulative dosage of glucocorticoids administered to a patient over a 1-year follow-up period.
+   \item $Z_i$ includes all exogenous regressors. \[
+Z_i = (Z_{i1}, Z_{i2}, \ldots, Z_{ip})
+\]
+\begin{itemize}
+    \item \textbf{Demographics:} Age, Sex, RuralResidence
+    \item \textbf{Comorbidities:} Hypertension, Diabetes, COPD, Depression, etc.
+    \item \textbf{Medication Use:} NSAIDs, Statins, Anticoagulants, HRT, etc.
+    \item \textbf{Healthcare Utilization:} Number of outpatient visits, Hospitalizations
+\end{itemize}
+
+    \item $\alpha$ is the parameter to be estimated.
+    \item $\xi_i$ is the unobservable heterogeneity, which may be correlated with $X_i$.
+\end{itemize}
+
+Figure \ref{hist_gc} shows the histograms of the annual dose of GC which is continuous and nonnormally distributed.
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.5\textwidth]{images/Ann_GC.JPG} % Ensure file is in images/ folder
+    \caption{Annual dose of GC }
+    \label{hist_gc}
+\end{figure}
+
+
+To implement the 2sCOPE-GLM approach, we use the non-parametric first stage. This initial step involves non-parametrically estimating the conditional CDF of the endogenous regressor GC and all exogenous regressors $Z_i$ using the kernel density estimation. The copula-generated control function $\hat{\tilde{C_i}}$ is then constructed as:
+\[
+\hat{\tilde{C_i}} = \Phi^{-1}\bigl(\hat{F}(X_i|Z_i)\bigr)
+\]
+where $\hat{F}(X_i|Z_i)$ is the non-parametric kernel estimate of the conditional CDF of endogenous regressor (GC dose), given the vector of all exogenous regressors $Z_i$.
+In the second stage, we add $\hat{\tilde{C_i}}$ as the copula-generated control function to the
+outcome GLM regression. Standard errors for the final parameter estimates are obtained using bootstrapping to account for the two-stage estimation process.
+
+Using administrative data, we identified a cohort of 10,746 incident SLE patients. Table \ref{tab:GC_effect} presents the estimation results for the additive effect of the annual GC dose on annual healthcare costs from three models: a Naive Gamma GLM, an IV-Gamma GLM, and the proposed 2sCOPE-GLM.
+
+\begin{table}[h]
+\centering
+\caption{Estimation results for the effect of GC on annual healthcare costs}
+\label{tab:GC_effect}
+\begin{tabular}{lccccccccc}
+\toprule
+ & \multicolumn{3}{c}{Naive Gamma GLM} & \multicolumn{3}{c}{IV-Gamma GLM} & \multicolumn{3}{c}{2sCOPE-GLM} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+Variable & Est & SE & P-value & Est & SE & P-value & Est & SE & P-value \\
+\midrule
+GC Dose & 0.138 & 0.024 & <0.001 & 0.049 & 0.034 & 0.156 & 0.049 & 0.035 & 0.161 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\linewidth}
+\small
+\vspace{1ex}
+\textit{Note:} GC Dose is the annual cumulative dose in mg prednisone-equivalent. The Naive and 2sCOPE-GLM were estimated using a Gamma GLM with an identity link. The IV-Gamma GLM was estimated using a 2SRI approach. All models were adjusted for baseline covariates.
+\end{minipage}
+\end{table}
+
+The Naive Gamma GLM, which ignores endogeneity, finds a statistically significant positive association. It estimates that a one-unit (1 mg prednisone-equivalent) increase in the annual GC dose is associated with an increase of \$0.139 in annual healthcare costs (SE = 0.024, p < 0.001). This result, however, is likely biased upwards. This is consistent with the endogeneity issue noted earlier, where unmeasured variables such as health status, BMI, and smoking can influence both the prescribed GC dose and healthcare costs. For instance, patients with poorer underlying health may receive higher GC doses and concurrently incur greater costs, artificially inflating the apparent effect of the medication.
+
+The IV-Gamma GLM, which uses physician prescribing preference as an instrument and a control function approach (2SRI), produces a substantially smaller and statistically insignificant effect. The estimated coefficient for GC dose is \$0.049 (SE = 0.034, p = 0.156). This suggests that after correcting for the endogeneity, the positive effect of GC dose on costs is no longer statistically significant.
+
+The proposed 2sCOPE-GLM, which uses the non-parametric control function, yields a result that is consistent with the IV-based approach. The estimated effect of GC dose is also \$0.049 (SE = 0.035, p = 0.153), which is statistically insignificant. The strong alignment between the instrument-free 2sCOPE-GLM and the traditional IV-GLM provides compelling evidence that the naive model was indeed biased.
+
+\section{Conclusion}
+Nonexperimental studies are essential for causal inference in fields like health economics and marketing, yet their validity is frequently threatened by endogenous regressors, particularly in models with non-linear outcomes. This paper addresses this critical challenge by developing and validating the 2sCOPE-GLM approach, which extends the instrument-free two-stage copula endogeneity correction (2sCOPE-np) framework to the broad family of GLMs. By integrating a non-parametric, copula-generated control function, our methodology provides a robust solution for endogeneity without relying on valid IVs.
+
+Our primary contribution is the demonstration that this instrument-free framework can be successfully adapted to a wide range of non-linear specifications common in empirical research. Through a series of Monte Carlo simulations, we validated the performance of 2sCOPE-GLM for skewed continuous outcomes (Gamma models), survival data (AFT models), and binary outcomes (Probit models). A key methodological insight from this work is the derivation of a crucial rescaling factor for probit models, which corrects for the variance change introduced by the control function and ensures consistent parameter estimation. The practical utility of our approach was further solidified in an empirical application to healthcare costs, where the 2sCOPE-GLM estimate for the effect of glucocorticoid dosage converged almost perfectly with the estimate from a traditional, IV-based 2SRI approach. This convergence provides strong evidence that 2sCOPE-GLM can effectively correct for endogeneity bias, allowing researchers to draw causal inferences from observational data.
+
+While the 2sCOPE-GLM framework offers significant advantages, it is important to acknowledge the limitations inherent in its non-parametric first stage. The non-parametric kernel methods in the first stage introduce several well-known practical limitations that can constrain its applicability. A primary concern is boundary bias. Standard kernel estimators, which use symmetric kernels (like the Gaussian kernel), can produce biased estimates near the endpoints of the data's support because they place weight in regions where no data exists. This can lead to inaccurate estimates of the conditional CDF for observations with very low or very high values of the endogenous regressor. Furthermore, the performance of kernel estimators deteriorates rapidly as the number of exogenous conditioning variables increases. This phenomenon, known as the curse of dimensionality, means that in high-dimensional settings, the data becomes sparse, requiring an exponentially larger sample size to maintain the same level of estimation accuracy. In many empirical applications with a rich set of control variables, this can make standard kernel estimation infeasible or unreliable. These practical constraints highlight the need for alternative non-parametric methods that can mitigate boundary bias and scale more effectively to higher-dimensional data.
+
+In conclusion, the proposed 2sCOPE-GLM addresses a critical gap in causal inference by providing an instrument-free solution for endogeneity suitable for skewed continuous, binary, and survival outcomes. The non-parametric first stage effectively estimates the conditional CDF of the endogenous regressor given exogenous covariates. Simulations confirmed its effectiveness in reducing bias compared to existing methods across these different outcome types, and our empirical analysis corroborated these findings. Under the Gaussian copula assumption, 2sCOPE-GLM significantly expands the toolkit for researchers analyzing various types of dependent variables when facing intertwined endogeneity and non-linearity challenges in real-world observational data.

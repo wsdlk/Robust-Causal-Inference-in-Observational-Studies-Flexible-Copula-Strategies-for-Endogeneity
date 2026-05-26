@@ -1,0 +1,255 @@
+%   DOCUMENT CLASS  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%   Use the `sfuthesis` class to format your thesis.
+%
+%   For more information about thesis formatting requirements, go to
+%   http://www.lib.sfu.ca/help/publish/thesis or ask a thesis advisor at the
+%   SFU Research Commons.
+
+
+\documentclass{sfuthesis}
+
+
+
+%   DOCUMENT METADATA  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%   Fill in the following information for the title page and declaration of
+%   committee page. Please review the Declaration of Committee page
+%   instructions on the library's thesis website before completing this page:
+%   https://www.lib.sfu.ca/help/publish/thesis/format/declaration-committee
+
+%   Choose the \faculty entry below from the following list:
+%
+%       - Faculty of Applied Sciences
+%       - Faculty of Arts and Social Sciences
+%       - Beedie School of Business
+%       - Faculty of Communication, Art and Technology
+%       - Faculty of Education
+%       - Faculty of Environment
+%       - Faculty of Health Sciences
+%       - Faculty of Science
+
+\title{Causal Inference in Observational Studies: Adavancing Copula Strategies for Endogeneity}
+\thesistype{Thesis}
+\author{Kai Zhao}
+\previousdegrees{%
+    M.Sc., Simon Fraser University, 2021\\
+    B.Sc., Beijing Forestry University, 2010}
+\degree{Doctor of Philosophy}
+\department{Department of Statistics and Actuarial Science}
+\faculty{Faculty of Science}
+\copyrightyear{2026}
+\semester{Spring 2026}
+
+
+%   You may include up to six keywords or phrases. Keywords should be separated
+%   with semicolons. No punctuation at the end.
+\keywords{Causal Inference; Endogeneity; Copula; Instrumental Variables; Generalized Linear Models; Mixture Density Networks}
+
+\committee{
+    \chair{Pamela Isely}{Assistant Professor, Computing Science}
+    \member{Hui Xie}{Supervisor \\ Professor, Faculty of Health Sciences and Department of Statistics and Actuarial Science}
+    \member{Bonnibel Bubblegum}{Committee Member \\ Associate Professor, Computing Science}
+    \member{James Moriarty}{Committee Member \\ Adjunct Professor, Computing Science}
+    \member{Kaylee Frye}{Examiner \\ Assistant Professor, Engineering Science}
+    \member{Hubert J.\ Farnsworth}{External Examiner \\ Professor \\ Department of Quantum Fields \\ Mars University}
+}
+
+
+
+%   PACKAGES %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%   Add any packages you need for your thesis here.
+%   You don't need to call the following packages, which are already called in
+%   the sfuthesis class file:
+%
+%   - appendix
+%   - etoolbox
+%   - fontenc
+%   - geometry
+%   - lmodern
+%   - nowidow
+%   - setspace
+%   - tocloft
+%
+%   If you call one of the above packages (or one of their dependencies) with
+%   options, you may get a "Option clash" LaTeX error. If you get this error,
+%   you can fix it by removing your copy of \usepackage and passing the options
+%   you need by adding
+%
+%       \PassOptionsToPackage{<options>}{<package>}
+%
+%   before \documentclass{sfuthesis}.
+%
+%   The following packages are a few suggestions you might find useful.
+%
+%   (1) amsmath and amssymb are essential if you have math in your thesis;
+%       they provide useful commands like ``blackboard bold'' symbols and
+%       environments for aligning equations.
+%   (2) amsthm includes allows you to easily change the style and numbering of
+%       theorems. It also provides an environment for proofs.
+%   (3) graphicx allows you to add images with \includegraphics{filename}.
+%   (4) hyperref turns your citations and cross-references into clickable
+%       links, and adds metadata to the compiled PDF.
+%   (5) pdfpages lets you import pages of external PDFs using the command
+%       \includepdf{filename}. You will need to do this if your research
+%       requires an Ethics Statement.
+%
+
+\usepackage{amsmath}                            % (1)
+\usepackage{amssymb}                            % (1)
+\usepackage{amsthm}                             % (2)
+\usepackage{graphicx}                           % (3)
+\usepackage[pdfborder={0 0 0}]{hyperref}    
+
+% Add this near the other \usepackage commands
+\usepackage{booktabs} % Required for \toprule, \midrule, \bottomrule in your tables
+\usepackage{multirow} % Often needed for complex tables
+\usepackage{siunitx} % Required for tables in the GLM chapter
+\sisetup{group-separator = {,}} % Optional: makes numbers look nicer (e.g., 1,000)
+% In thesis.tex PREAMBLE
+\usepackage{booktabs} 
+\usepackage{siunitx}
+\usepackage{array} % Added for the specific table column widths in the MDN chapter
+% --- Add these for the MDN Chapter ---
+\usepackage{longtable} % For tables spanning multiple pages
+\usepackage{ragged2e}  % Helps with text alignment in tables
+\usepackage{tikz}      % For the workflow diagram
+\usetikzlibrary{positioning, arrows.meta} % TikZ libraries used in your paper
+
+% (4)
+% \usepackage{pdfpages}                         % (5)
+% ...
+% ...
+% ...
+% ... add your own packages here!
+
+
+
+
+%   OTHER CUSTOMIZATIONS %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%   Add any packages you need for your thesis here. We've started you off with
+%   a few suggestions.
+%
+%   (1) Use a single word space between sentences. If you disable this, you
+%       will have to manually control spacing around abbreviations.
+%   (2) Correct the capitalization of "Chapter" and "Section" if you use the
+%       \autoref macro from the `hyperref` package.
+%   (3) The LaTeX thesis template defaults to one-and-a-half line spacing. If
+%       your supervisor prefers double-spacing, you can redefine the
+%       \defaultspacing command.
+%
+
+\frenchspacing                                    % (1)
+\renewcommand*{\chapterautorefname}{Chapter}      % (2)
+\renewcommand*{\sectionautorefname}{Section}      % (2)
+\renewcommand*{\subsectionautorefname}{Section}   % (2)
+% \renewcommand{\defaultspacing}{\doublespacing}  % (3)
+% ...
+% ...
+% ...
+% ... add your own customizations here!
+
+
+
+
+%   FRONTMATTER  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%   Title page, committee page, abstract, dedication, acknowledgements, table
+%   of contents, etc.
+%
+%   If your research requires an Ethics Statement, download the pdf from
+%   https://www.lib.sfu.ca/help/publish/thesis/regulations#ethics-statement
+%   to your thesis folder, then uncomment the appropriate lines below.
+
+\begin{document}
+
+\frontmatter
+\maketitle{}
+\makecommittee{}
+
+%\addtoToC{Ethics Statement}%
+%\includepdf[pagecommand={\thispagestyle{plain}}]{ethics_statement_piii.pdf}%
+%\clearpage
+
+\begin{abstract}
+Randomized controlled trials (RCTs) are the gold standard to establish causal relationships. However, RCTs are often impractical or unethical due to financial or moral constraints in many fields such as economics, epidemiology, and social sciences. As a result, researchers in such fields turn to observational data to infer causality. While convenient, one of the primary challenges in observational studies is endogeneity, which arises when the variable of interest is correlated with the error term. Omitting endogeneity leads to biased estimates of the causal effects. The classical methods to address endogeneity include instrumental variables (IV). While IVs work perfectly in theory, they often rely on stringent assumptions that are difficult to test in practice, such as the exclusion restriction. As a result, valid instruments are often hard to find in practice. 
+ 
+This thesis explores copula-based correction methods to mitigate endogeneity without IV. We advance the existing copula methods to three key areas: (1) count data models, (2) generalized linear models (GLMs), and (3) machine learning integration.  The first project of the thesis addresses endogeneity in count data models, a common outcome in health economics. We propose two distinct estimators: the efficient 2sCOPE-CountML, which utilizes a full likelihood approach, and the robust 2sCOPE-CountQML, which relaxes distributional assumptions on the structural error. Additionally, we provide the first formal theoretical proofs of consistency for these copula-based estimators in count outcomes. The second project extends this framework to the broader family of Generalized Linear Models (GLMs) for non-linear outcomes beyond simple counts in the first project. We adapt the copula methods for skewed continuous (Gamma), binary (Probit), and survival (Accelerated Failure Time) outcomes. A key methodological contribution is the derivation of the rescaling factor required for consistent parameter estimation in Probit models. Last but not least, the third project relaxes the restrictive parametric assumptions imperative to traditional copula methods by integrating machine learning framework. Specifically, we propose the 2sCOPE-MDN, which utilizes Mixture Density Networks to flexibly model the conditional distribution of endogenous regressors. This approach allows for capturing complex, non-linear relationships without relying on specific parametric forms. 
+
+Collectively, this dissertation establishes a robust, instrument-free toolkit for causal inference. By validating these methods through extensive simulations and empirical studies in arthritis patients using administrative data, this research offers rigorous alternatives for empirical analysis when valid instruments are unavailable.
+
+\end{abstract}
+
+
+\begin{dedication}
+Dedicated to my grandma.
+\end{dedication}
+
+
+\begin{acknowledgements}
+This is an optional page. Use your choice of paragraph style for text on this page.
+\end{acknowledgements}
+
+\addtoToC{Table of Contents}%
+\tableofcontents%
+\clearpage
+
+%   This is an optional page. Remove the following lines if you don't have any tables.
+\addtoToC{List of Tables}%
+\listoftables%
+\clearpage
+
+%   This is an optional page. Remove the following lines if you don't have any figures.
+\addtoToC{List of Figures}%
+\listoffigures%
+\clearpage
+
+
+
+
+
+%   MAIN MATTER  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%   Start writing your thesis --- or start \include ing chapters --- here.
+%
+
+\mainmatter%
+
+%\chapter{Introduction}
+
+
+\include{chapter1}
+% --- Include Paper 1 ---
+\include{chapter2}
+% --- Placeholders for future papers ---
+ \include{chapter3}
+  \include{chapter4}
+
+\chapter{Conclusion}
+
+%   BACK MATTER  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%   References and appendices. Appendices come after the bibliography and
+%   should be in the order that they are referred to in the text.
+%
+%   If you include figures, etc. in an appendix, be sure to use
+%
+%       \caption[]{...}
+%
+%   to make sure they are not listed in the List of Figures.
+%
+
+\backmatter%
+    \addtoToC{Bibliography}
+    \bibliographystyle{plain}
+    \bibliography{endo}
+
+\begin{appendices} % optional
+\chapter{Code}
+
+Appendices should be used for supplemental information that does not form part of the main research. Remember that figures and tables in appendices should not be listed in the List of Figures or List of Tables.
+
+\end{appendices}
+\end{document}

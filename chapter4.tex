@@ -1,0 +1,397 @@
+% --- CHAPTER: MDN Paper ---
+
+\chapter[Mixture Density Networks for Endogeneity]{Instrument-Free Endogeneity Correction: Integrating Mixture Density Networks with Copula Control Functions}
+\label{chapter4}
+
+% Attribution
+\begin{center}
+    \textit{This chapter is based on the work: Zhao, K., Qian, Y., \& Xie, H. Instrument-Free Endogeneity Correction: Integrating Mixture Density Networks with Copula Control Functions.}
+\end{center}
+
+\section*{Abstract}
+Endogeneity remains a persistent challenge in empirical research, often leading to biased parameter estimates. Classical Instrumental variable (IV) and copula-based methods are widely used to address endogeneity, yet both face critical limitations that hinder practical application. IV approaches rely on stringent exclusion restrictions and struggle with weak instruments, while other IV-free methods, such as the original copula correction, assume independence between exogenous and endogenous regressors. This paper proposes a flexible machine learning–copula framework that overcomes these constraints. This method integrates Mixture Density Networks (MDNs) to flexibly model the conditional distribution of endogenous regressors given correlated exogenous controls, bypassing the independence assumption. To ensure robustness, we rigorously evaluate model selection criteria (AIC, BIC, and cross-validated MSE) to optimize the number of mixture components, thereby mitigating overfitting. By coupling MDNs with a copula transformation, we generate control functions that explicitly capture regressor-error dependence without requiring the independence assumption between the endogenous and exogenous, making it particularly suited for complex observational data. Through theoretical development and a series of simulations, we demonstrate the efficacy of our approach in accurately estimating causal effects in the presence of endogeneity. An empirical application using administrative data for arthritis further illustrates the usefulness of the proposed method, delivering consistent estimates where conventional techniques fall short.
+
+\section{Introduction}
+The pursuit of causal inference in observational data is a cornerstone of economics, marketing, and health sciences. Yet, without randomized controlled trials, endogeneity where regressors correlate with unobserved error terms—remains a persistent and challenging problem \cite{villas-boas_endogeneity_1999,angrist_mostly_2009}. Estimation methods—like ordinary least squares (OLS) that fail to account for endogeneity issues, often yield biased parameter estimates and flawed conclusions.
+
+Instrumental variable (IV) methods have long been the classical tool to address endogeneity \cite{angrist_does_1991,wooldridge_econometric_2010}. However,their practical application is often constrained by the stringent requirement of finding valid instruments that satisfy the untestable exclusion restriction (ER). Such valid instruments are often hard to find or justify due to these stringent requirements \cite{ebbes_frugal_2009,ebbes_solving_2005}. Moreover, weak instruments can lead to significant finite‐sample biases and unreliable inference, further limiting the utility of IV methods \cite{yang_addressing_2024,stock_testing_nodate}.
+
+Given these challenges, alternative IV-free correction approaches have recently gained increasing attention \cite{ebbes_frugal_2009,qian_correcting_2024}. Recent advancements in this domain include techniques such as higher moments of the data for identification\cite{lewbel_constructing_1997,lewbel_identification_2024}; identification via heteroscedastic error structures \cite{rigobon_identification_2003}, which leverages heteroscedastic error
+structures; latent IV \cite{ebbes_solving_2005} and the semiparametric odds ratio endogeneity model \cite{qian_correcting_2024}. Among these, copula-based methods \cite{park_handling_2012,becker_revisiting_2022,yang_addressing_2024,breitung_asymptotic_2023,yang_handling_2024,liengaard_dealing_2025} have emerged as powerful tools for modeling regressor-error dependence without imposing restrictive parametric assumptions. For example, the seminal work of Park and Gupta (2012) introduced a Gaussian copula approach to create a control function that accounts for this relationship \cite{park_handling_2012}. Copula corrections substantial advantages: they directly model the regressor-error dependence, do not require the endogenous regressor to have an exogenous component satisfying the ER condition, and are straightforward to apply in a wide array of settings.  However, this method’s applicability  is limited by the assumption that exogenous regressors,  are independent of the endogenous regressor and the endogenous regressor is non-normal. The two-stage copula endogeneity correction (2sCOPE) marked a significant step forward by relaxing the independence assumption, allowing for correlated regressors \cite{yang_addressing_2024}.
+However, 2sCOPE method's reliance on a tri-variate Gaussian copula assumption \cite{yang_addressing_2024} can be problematic. While copulas separate marginal distributions from the dependence structure \cite{nelsen_introduction_2006, joe_dependence_2014}, the specific dependencies implied by the tri-variate Gaussian assumption may provide a poor fit to the true latent dependence structure. This mismatch can be particularly pronounced if the true relationship between the endogenous variable and exogenous variables is complex or highly non-linear \cite{nelsen_introduction_2006,genest_goodness--fit_2009}, which can induce non-Gaussian dependencies among the corresponding latent variables.
+
+While the 2sCOPE-np framework \cite{hu_correcting_2025}, a nonparametric copula control function approach building on recent advances in endogeneity correction, offers significant flexibility through kernel-based conditional CDF estimation, it inherits two well-known challenges of kernel methods. First, kernel estimators are prone to boundary bias, a systematic issue near data endpoints, where symmetric kernels place weight in unsupported regions \cite{karunamuni_generalized_2005}. Second, the curse of dimensionality hampers performance as the number of exogenous conditioning variables $ W_t $ increases, causing data sparsity and requiring infeasibly large samples for accuracy in high-dimensional settings \cite{hastie_elements_2009}. These practical constraints motivate the development of alternative nonparametric methods. This paper proposes 2sCOPE-MDN, integrating Mixture Density Networks to adaptively learn complex feature interactions, thereby reducing boundary bias and mitigating dimensionality challenges, making it a promising solution for a broader range of real-world research problems.
+
+The rest of the paper is organized as follows. Section \ref{sec:methodology} presents the proposed MDN–Copula method, including model specification, flexible modeling of the conditional distribution, copula transformation, and estimation procedure. Section \ref{sec:simulation_study} describes the simulation study design and results, demonstrating the finite-sample performance of the proposed method. Section \ref{sec:empirical_application} presents an empirical application to Rheumatoid Arthritis data, illustrating the practical utility of the proposed method. Finally, Section \ref{sec:conclusion} concludes with a discussion of the findings and implications.
+
+\section{Methodology}  
+\label{sec:methodology}
+
+\subsection{Model Specification}  
+We consider the following structural equation with an endogenous regressor:
+\begin{align}
+Y_t &= \alpha + \beta' X_t + \gamma P_t + U_t, \label{eq:structural}
+\end{align}  
+where $\alpha$ is a constant and  \(X_t \in \mathbb{R}^k\) is a vector of exogenous regressors  for individual \(t\), \(P_t \in \mathbb{R}\) is an endogenous regressor, and \(U_t\) is the error term. The parameter of interest is \(\gamma\). We make the following assumptions regarding the structural error term \(U_t\): 1. \(U_t\) can be correlated with \(P_t\) but uncorrelated with \(X_t\); 2. \(U_t\) is independently distributed and its distribution is not necessarily normal 3.$E[(1, X_{t}, P_{t})'(1, X_{t}, P_{t})]$ has full rank.
+
+To clarify the source of this endogeneity and the role of copula correction, we decompose the joint distribution of (\(X_t\), \(P_t\), \(U_t\)) as 
+\begin{align}
+f_{\theta,\phi,\psi}(U_t, P_t, X_t) = f_{\theta,\phi}(U_t, P_t| X_t)f_{\psi}( X_t)
+\label{eq:joint_decomp}
+\end{align}
+where $\phi$, $\theta=[\theta_1,\theta_2]$, and $\psi$ are the parameters. Specifically, $\phi$ governs the conditional distribution of $P_t$ given $X_t$, $\theta_1$ governs the conditional distribution of $U_t$ given $X_t$, $\theta_2$ governs the dependence structure, and $\psi$ governs the marginal distribution of $X_t$. Since $X_t$ is exogenous and $f_{\psi}(X_t)$ is independent of $f_{\theta,\phi}(U_t, P_t| X_t)$, the inference on $\theta, \phi$ only relies on $f_{\theta,\phi}(U_t, P_t| X_t)$.
+
+The normality assumption on the structural error term \(U_t\) can be further relaxed by decomposing into two terms: \(O_t\), which represent the combined effect of omitted variables and therefore responsible for inducing endogeneity, and a nonparametric exogenous random noise term \(\upsilon_t\):
+
+\begin{equation}
+\label{eq:hetro_decomposition}
+U_t = O_t + \upsilon_t
+\end{equation}
+
+With the intercept term $\alpha$ included in the structural model \eqref{eq:structural}, any non-zero mean of the error terms would be absorbed into the intercept estimate. Therefore, we can assume without loss of generality that both $O_t$ and  $\upsilon_t$ have a mean of zero.
+
+Because the omitted effect $O_t$ captures regressor endogeneity and $X_t$ is exogenous, inference relies on the joint distribution of the omitted effect and the conditional distribution of the endogenous regressor, $f_{\theta,\phi}(O_t, P_t| X_t)$. One way to address this endogeneity is to explicitly model the dependence between $P_t$ and $O_t$ using a flexible copula approach, while maintaining the conditioning on $X_t$ only for $P_t$. Specifically, by Sklar's theorem, the joint density can be expressed as:
+\begin{align}
+    F_{\theta,\phi}(P_t, O_t| X_t)= C_{\theta_2}\Bigl(F_{\phi}(P_t \mid X_t),\, F_{\theta_1}(O_t\mid X_t)\Bigr)= C_{\theta_2}\Bigl(F_{\phi}(P_t \mid X_t),\, F_{\theta_1}(O_t)\Bigr) 
+    \label{eq:copula_decomp}
+\end{align}
+
+This decomposition means that the joint distribution of $(O_t, P_t)$ conditional on $X_t$ is determined by three components: the conditional marginal distribution of $P_t$ (governed by $\phi$), the marginal distribution of $O_t$ (governed by $\theta_1$) since $O_t$ is independent of $X_t$, and a copula density function $c_{\theta_2}$ that captures the dependence structure between them (governed by the dependence parameters $\theta_2$). A key advantage of this approach is that it separates the modeling of the marginal distributions from the dependence structure. One choice of the model for its robustness is the Gaussian copula to capture the dependence. Instead of unconditionally modeling the joint distribution of \(P_t\) and \(O_t\) \cite{park_handling_2012} or the joint distribution of \(P_t\), \(X_t\) and \(O_t\) \cite{yang_addressing_2024}, we can model their conditional distribution of \(P_t\) and \(O_t\) given \(X_t\) using a conditional Gaussian copula.  This conditional approach offers two significant advantages. First, it reduces the modeling and computational burden by decreasing the number of variables whose dependence needs to be jointly modeled in unconditional copula models. Second, it utilizes a conditional Gaussian copula to explicitly model the dependence structure between the latent variables derived from $P_t \mid X_t$ and $O_t$, while allowing the conditional marginal distribution $F_{\phi}(P_t \mid X_t)$ to be modeled flexibly using an MDN.
+
+\subsection{Model Estimation and Inference} 
+Consistent estimates of the model parameters $\{\alpha, \beta, \gamma\} \cup \phi \cup \theta_1 \cup \theta_2$ can be derived by maximizing the log-likelihood function. This function is based on the joint conditional density, assuming the marginal distribution of the unobserved error $O_t$ (governed by $\theta_1$) is Normal with mean zero and variance $\sigma_O^2$ (where $\theta_1$, thus consists of only $\sigma_O$), through quasi-Newton numerical optimization routines.
+
+Alternatively, we can also estimate the model parameters using a two-step procedure:
+\begin{enumerate}
+    \item Use MDN to obtain the conditional CDF \(F_{\phi}(P_t \mid X_t)\) and obtain the control function \((P_t \mid X_t)^*\) using the conditional CDF \eqref{eq:control_function}.
+    \item Run OLS on the structural model \eqref{eq:corrected_model} to obtain the final estimates of the parameters.
+\end{enumerate}
+
+\begin{figure}[ht]
+    \centering
+    \begin{tikzpicture}[
+        node distance=1.5cm and 1cm,
+        box/.style={rectangle, draw, rounded corners, minimum height=1.2cm, minimum width=3.5cm, align=center, font=\small},
+        arrow/.style={-Stealth, thick}
+    ]
+    % Nodes
+    \node[box] (data) {Input Data\\ \( (X_t, P_t, Y_t) \)};
+    \node[box, below=of data] (mdn) {Train MDN to estimate\\ \( f_{P \mid X}(P_t \mid X_t) \) and compute\\ \( \widehat{F}_{P \mid X}(P_t \mid X_t) \)};
+    \node[box, below=of mdn] (control) {Compute Control Function\\ \( (P_t \mid X_t)^* = \Phi^{-1}(\widehat{F}_{P \mid X}(P_t \mid X_t)) \)};
+    \node[box, below=of control] (ols) {Run OLS on\\ \( Y_t = \alpha + \beta' X_t + \gamma P_t + \lambda (P_t \mid X_t)^* + \nu_t \)};
+    % Arrows
+    \draw[arrow] (data) -- (mdn);
+    \draw[arrow] (mdn) -- (control);
+    \draw[arrow] (control) -- (ols);
+    \end{tikzpicture}
+    \caption{Workflow of the 2sCOPE-MDN method for endogeneity correction.}
+    \label{fig:2scope-mdn-workflow}
+\end{figure}
+
+
+
+The first step of the 2sCOPE-MDN method involves estimating the conditional distribution of the endogenous regressor \(P_t\) given the exogenous controls \(X_t\). The Gaussian copula assumption implies: 
+
+\begin{align}
+\begin{pmatrix} (P_t \mid X_t)^* \\ O^*_t \end{pmatrix} &\sim \mathcal{N}\!\left(\mathbf{0},\,\begin{bmatrix} 1 & \rho \\ \rho & 1 \end{bmatrix}\right). \label{eq:latent_dist}
+\end{align} 
+where \((P_t \mid X_t)^* = \Phi^{-1}(F_{P \mid X}(P_t \mid X_t))\) and \(O^*_t = \Phi^{-1}(F_{O \mid X}(O_t \mid X_t))\) are the transformed latent variables of \(P_t\) and \(O_t\) given \(X_t\). The non-zero correlation \(\rho\) explicitly models the dependence between \((P_t \mid X_t)^*\) and \(O^*_t\) and is the core of the endogeneity.
+
+The second step of the 2sCOPE-MDN method involves estimating the parameters of the structural equation \eqref{eq:corrected_model} using OLS. The control function \((P_t \mid X_t)^*\) is included as an additional regressor to account for the endogeneity. The final model can be expressed as:
+\begin{align}
+Y_t = \alpha + \beta' X_t + \gamma P_t + \sigma_O \rho (P_t \mid X_t)^* + \sigma_O \sqrt{1-\rho^2} \varpi_{2,t}+ \upsilon_t. \label{eq:corrected_model}
+\end{align}
+Here, the latent variable \((P_t \mid X_t)^*\) serves as the control function.
+
+Under the Gaussian copula assumption, the control function \((P_t \mid X_t)^*\) is a copula transformation of the latent variable \((P_t \mid X_t)^*\), which is itself a standard normal variable.
+\begin{align}
+(P_t \mid X_t)^* &= \Phi^{-1}(F_{P \mid X}(P_t \mid X_t)) \label{eq:control_function}
+\end{align}
+
+where \(F_{P \mid X}(P_t \mid X_t)\) is the conditional CDF of \(P_t\) given \(X_t\). The key insight is that the control function \((P_t \mid X_t)^*\) is a transformation of the conditional CDF of \(P_t\) given \(X_t\), which captures the dependence structure between \(P_t\) and \(O_t\) without requiring the independence or prespecified relationship between \(P_t\) and \(X_t\).
+
+Rather than imposing a predetermined parametric form on the relationship between \(P_t\) and \(X_t\) in previous methods, the first stage of the proposed 2sCOPE-MDN procedure involves the nonparametric estimation of \(F_{P \mid X}(P_t \mid X_t)\)  which is accomplished using a Mixture Density Network (MDN).
+
+In MDN, the conditional density is represented as a mixture of \(K\) Gaussian components:
+\begin{align}
+f_{\phi}(P_t \mid X_t) &= \sum_{i=1}^K \pi_i(X_t) \cdot \mathcal{N}\Bigl(P_t \mid \mu_i(X_t), \sigma_i^2(X_t)\Bigr) \label{eq:mdn_revised}
+\end{align} 
+where $\mathcal{N}$ is the normal density function, \(K\) is the number of mixture components, and \(\pi_i(X_t)\), \(\mu_i(X_t)\), and \(\sigma_i^2(X_t)\) are the mixture weights, means, and variances of the \(i\)th component, respectively. The mixture weights satisfy the constraint \(\sum_{i=1}^K \pi_i(X_t) = 1\). These parameters are estimated by a neural network.
+
+\subsubsection{Network Architecture}
+The core of the MDN is a feedforward neural network that takes the vector of exogenous variables, $X_t$, as input. The final hidden layer of this network connects to three separate output layers, each generating a set of parameters for the Gaussian mixture model: the mixing coefficients ($\pi_i(X_t)$), the component means ($\mu_i(X_t)$), and the component variances ($\sigma_i^2(X_t)$). A \textbf{softmax} activation function is applied to the output for the mixing coefficients to ensure they are positive and sum to one, while an \textbf{exponential} activation is used for the variances to ensure positivity. 
+
+\subsubsection{Model Training and Loss Function}
+The network's parameters are estimated by minimizing the negative log-likelihood (NLL) of the observed endogenous variable, $P_t$, given the exogenous controls, $X_t$. The NLL loss function for the MDN is defined as:
+\begin{align}
+NLL_{\text{MDN}} = -\frac{1}{N} \sum_{t=1}^N \log \left( \sum_{i=1}^K \pi_i(X_t) \cdot \mathcal{N}\big(P_t \mid \mu_i(X_t), \sigma_i^2(X_t)\big) \right)
+\end{align}
+where \(N\) is the number of observations. This loss is minimized using a gradient-based optimization algorithm, such as Adam. 
+
+\subsubsection{Data Splitting and Model Selection}
+To prevent overfitting and for hyperparameter tuning, the data is partitioned into training and validation sets using k-fold cross-validation. A crucial hyperparameter in this framework is the number of mixture components, $K$, which controls the model's flexibility. The optimal value of $K$ is determined through a data-driven model selection process. Models are trained across a range of $K$ values, and the optimal $K$ is selected based on the \textbf{Akaike Information Criterion (AIC)} or \textbf{Bayesian Information Criterion (BIC)}, calculated from the training log-likelihood and model parameters, or through \textbf{cross-validation}, where the $K$ yielding the lowest Mean Squared Error (MSE) on the validation set is chosen, with the selected model retrained on the full dataset. 
+
+Once the MDN is trained, the conditional CDF is computed as
+\[
+F_{\phi}(P_t \mid X_t) = \sum_{i=1}^K \pi_i(X_t) \, \Phi\!\left(\frac{P_t - \mu_i(X_t)}{\sigma_i(X_t)}\right),
+\]
+
+A key advantage of this 2sCOPE-MDN control function approach, as highlighted in recent methodological reviews, is its robustness to the specific distribution of the structural error term, \(U_t\). Unlike methods that require a normal error, this approach can provide consistent estimates even when \(U_t\) is not normally distributed as long as the copula correctly captures the  regressor-error dependence or the regressor-confounder dependence.
+
+\section{Simulation Study}
+\label{sec:simulation_study}
+In this section, we conduct Monte Carlo simulation studies to examine the finite-sample performance of the proposed 2sCOPE-MDN method under various settings.
+
+\subsection{Data-Generating Processes (DGPs)}
+\label{sec:dgps}
+
+\subsubsection{Setting 1: General DGP (Approximating a Complex Conditional Distribution)}
+\label{sec:dgp1}
+In this first setting, we test the 2sCOPE-MDN method's ability to flexibly approximate a complex conditional distribution that is not a true finite Gaussian mixture. We generate synthetic data for \(N=3000\) observations based on the structural model in \eqref{eq:structural}. The true parameters for the structural equation $Y_t = \alpha_0 + \gamma P_t + \beta_1 X_t + U_t$ are set as \(\alpha_0 = 1.0\) (intercept), \(\gamma = 2.0\) (coefficient of $P_t$), and \(\beta_1 = 1.5\) (coefficient of $X_t$).
+
+The data generation begins with the exogenous and latent variables. First, the scalar exogenous regressor \(X_t\) is drawn from a Uniform distribution, \(X_t \sim \mathcal{U}(0, 1)\). Next, the latent variables that create the endogeneity structure, $Z_{1,t}$ and $Z_{2,t}$, are drawn from a standard bivariate normal distribution with correlation \(\rho = 0.5\).
+The endogenous regressor, \(P_t\), is then constructed as the sum of a deterministic component, which is a non-linear function of $X_t$, and a stochastic error component, $\epsilon_t$, as shown in equation. The deterministic part is defined as:
+\[
+h(X_t) = \sin(2 \pi X_t) + 0.5 X_t^2.
+\]
+To create a challenging, non-Gaussian conditional distribution, the stochastic component \(\epsilon_t\) is specified to follow a Student's t-distribution with 3 degrees of freedom, which has heavier tails than a normal distribution.
+
+\subsubsection{Setting 2: DGP with True Mixture (MDN Assumption Aligns with DGP)}
+\label{sec:dgp2}
+This setting details a simulation design where the true conditional distribution of the endogenous regressor \(P_t\) is explicitly a Gaussian mixture. This allows us to assess the efficacy of K-selection criteria when the MDN's functional form assumption aligns with the true data structure. We generate \(N=3000\) observations with the same structural equation parameters as in Setting 1.
+
+The data generation process begins by defining the exogenous and latent variables. The scalar exogenous regressor \(X_t\) is drawn from a Uniform distribution, \(X_t \sim \mathcal{U}(0, 1)\). Endogeneity is introduced via a pair of latent standard normal variables, $Z_{1,t}$ and $Z_{2,t}$, drawn from a standard bivariate normal distribution with correlation \(\rho = 0.7\).
+The conditional distribution of the endogenous regressor \(P_t\) given \(X_t\) is defined as a true mixture of two Gaussian components. Its PDF, \(f_{P \mid X}(p_t \mid x_t)\), is given by:
+\[
+f_{P \mid X}(p_t \mid x_t) = \sum_{k=1}^2 \pi_k(x_t) \cdot \phi\Bigl(p_t \mid \mu_k(x_t), \sigma_k^2\Bigr),
+\]
+where \(\phi(\cdot)\) is the normal PDF. For this simulation, the mixing proportions are constant at \(\pi_1 = 0.3\) and \(\pi_2 = 0.7\). The component standard deviations are also constant at \(\sigma_1 = 0.5\) and \(\sigma_2 = 0.2\). The component means are non-linear functions of \(X_t\):
+\[
+\mu_1(X_t) = \sin(2 \pi X_t) \quad \text{and} \quad \mu_2(X_t) = \cos(2 \pi X_t).
+\]
+
+\subsection{Simulation Results}
+\label{sec:simulation_results_discussion}
+The results from both simulation settings are presented in Table \ref{tab:mc_summary_general_dgp} (General DGP) and Table \ref{tab:mc_summary_true_mixture} (True Mixture DGP). They consistently demonstrate the effectiveness of the 2sCOPE-MDN approach in correcting for endogeneity. Naive OLS, as expected, yields significantly biased estimates for the coefficient of the endogenous regressor ($P$). 
+
+Across both DGPs, the 2sCOPE-MDN method substantially reduces this bias, particularly when the number of MDN components ($K$) is selected using AIC or cross-validated MSE. Notably, for the general DGP (Table \ref{tab:mc_summary_general_dgp}), the AIC-selected and CV-MSE-selected models yielded average estimates for the coefficient of $P$ of 2.014 and 2.016, respectively, with low t-bias values of 0.233 and 0.263. A similar high performance was observed in the true mixture DGP (Table \ref{tab:mc_summary_true_mixture}), where the estimates from AIC and CV-MSE were 2.065 (TBias = 0.995) and 1.960 (TBias = 0.164), respectively, both close to the true value of 2.0.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of Parameter Estimates from Monte Carlo Simulation (General DGP, $\rho = 0.5$)}
+  \label{tab:mc_summary_general_dgp}
+  \sisetup{round-mode=places, round-precision=3, nan-display={---}, table-auto-round=true}
+  \begin{tabular}{@{}l
+                  S[table-format=1.3]     % True Value
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] % OLS (Avg, SE, TBias)
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] % 2sCOPE-MDN (AIC)
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] % 2sCOPE-MDN (BIC)
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]@{}}% 2sCOPE-MDN (MSE)
+    \toprule
+    & & \multicolumn{3}{c}{OLS} & \multicolumn{3}{c}{2sCOPE-MDN (AIC)} & \multicolumn{3}{c}{2sCOPE-MDN (BIC)} & \multicolumn{3}{c}{2sCOPE-MDN (MSE)} \\
+    \cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11} \cmidrule(lr){12-14}
+    Parameter   & {True Value} & {Avg.} & {SE} & {TBias} & {Avg.} & {SE} & {TBias} & {Avg.} & {SE} & {TBias} & {Avg.} & {SE} & {TBias} \\
+    \midrule
+    P           & 2.000 & 2.498 & 0.075 & 6.622 & 2.014 & 0.059 & 0.233 & 1.850 & 0.171 & 0.880 & 2.016 & 0.060 & 0.263 \\
+    X           & 1.500 & 2.202 & 0.145 & 4.846 & 1.521 & 0.141 & 0.152 & 1.292 & 0.265 & 0.783 & 1.507 & 0.141 & 0.049 \\
+    const       & 1.000 & 0.566 & 0.081 & 5.360 & 0.990 & 0.080 & 0.120 & 1.131 & 0.160 & 0.822 & 0.998 & 0.083 & 0.027 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of Parameter Estimates from Monte Carlo Simulation (DGP with True Mixture, $\rho = 0.7$)} 
+  \label{tab:mc_summary_true_mixture}
+  \sisetup{round-mode=places, round-precision=3, nan-display={---}, table-auto-round=true}
+  \begin{tabular}{@{}l
+                  S[table-format=1.3]     % True Value
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=2.3] % OLS (Avg, SE, TBias)
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] % 2sCOPE-MDN (AIC)
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3] % 2sCOPE-MDN (BIC)
+                  S[table-format=1.3] S[table-format=1.3] S[table-format=1.3]@{}}% 2sCOPE-MDN (MSE)
+    \toprule
+    & & \multicolumn{3}{c}{OLS} & \multicolumn{3}{c}{2sCOPE-MDN (AIC)} & \multicolumn{3}{c}{2sCOPE-MDN (BIC)} & \multicolumn{3}{c}{2sCOPE-MDN (MSE)} \\
+    \cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-11} \cmidrule(lr){12-14}
+    Parameter   & {True Value} & {Avg.} & {SE} & {TBias} & {Avg.} & {SE} & {TBias} & {Avg.} & {SE} & {TBias} & {Avg.} & {SE} & {TBias} \\
+    \midrule
+    P           & 2.000 & 2.8743 & 0.0467 & 18.7237 & 2.0653 & 0.0656 & 0.9950 & 1.7863 & 0.2281 & 0.9368 & 1.9595 & 0.2463 & 0.1644 \\
+    X           & 1.500 & 1.9863 & 0.1221 &  3.9836 & 1.5206 & 0.1347 & 0.1528 & 1.3050 & 0.2729 & 0.7145 & 1.4756 & 0.2838 & 0.0861 \\
+    const       & 1.000 & 0.7505 & 0.0762 &  3.2765 & 0.9686 & 0.0811 & 0.3869 & 1.0856 & 0.1425 & 0.6004 & 0.9931 & 0.1428 & 0.0485 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Empirical Application: Healthcare Costs of Glucocorticoid Use in Rheumatoid Arthritis}
+\label{sec:empirical_application}
+
+In this section, we illustrate the empirical application of the proposed 2sCOPE-MDN method by investigating the impact of glucocorticoid (GC) dosage on healthcare costs in Rheumatoid arthritis (RA) patients. RA is a chronic systemic autoimmune disease characterized by inflammation of the joints. \cite{smolen_rheumatoid_2016}. Glucocorticoids (GCs) are frequently prescribed to manage RA symptoms and control inflammation, particularly during flares or while awaiting the effects of disease-modifying antirheumatic drugs (DMARDs) \cite{singh_2015_2016,smolen_eular_2020}. However, GC use is associated with numerous adverse effects such as  pain, severe infections, stiffness, joint destruction and disability, potentially increasing healthcare utilization and costs. Estimating the causal impact of GC dosage on healthcare costs using observational data is challenging due to endogeneity.
+
+\subsection{Study Population and Results}
+We identified a cohort of 73,612 incident RA patients meeting the inclusion criteria, with an average follow-up time of 12.1 years. Baseline characteristics for this cohort are detailed in Table \ref{tab:cohort_chars_long_v1_centered}.
+
+% To center a longtable that is narrower than textwidth:
+\setlength{\LTleft}{0pt plus 1fill}
+\setlength{\LTright}{0pt plus 1fill}
+\begin{longtable}{@{}ll@{}} % Changed to 'll' for narrower columns by content
+\caption{Cohort Characteristics (spanning multiple pages)}%
+\label{tab:cohort_chars_long_v1_centered}\\ % Updated label
+\toprule
+Characteristic & Overall (N = 73,612) \\
+\midrule[\heavyrulewidth]
+\endfirsthead % This header appears on the first page
+
+\toprule
+\multicolumn{2}{c}%
+{{\tablename\ \thetable{}: Cohort Characteristics (Continued)}} \\
+\midrule
+Characteristic & Overall (N = 73,612) \\
+\midrule[\heavyrulewidth]
+\endhead % This header appears on subsequent pages
+
+\midrule
+\multicolumn{2}{r@{}}{{Continued on next page}} \\ % Removed @{} from right for multicolumn
+\endfoot % This footer appears on all pages except the last
+
+\bottomrule
+\endlastfoot % This footer appears on the last page
+
+% --- Demographics ---
+\multicolumn{2}{@{}l@{}}{\textbf{Demographics}} \\
+\midrule
+Age, years & Mean (SD): 57.9 (15.8) \\ % Mean (SD) on one line
+& Median [IQR]: 58 [47, 70] \\ % Median [IQR] on the next, aligned under 2nd col
+\addlinespace[0.5em]
+Sex & \\ 
+\quad Female  & 49,203 (66.8\%) \\
+\quad Male    & 24,359 (33.1\%) \\
+\addlinespace[0.5em]
+QAIPPE Quintile (Income Level Proxy) & \\
+\quad 1 (Lowest Income) & 16,880 (22.9\%) \\
+\quad 2       & 15,249 (20.7\%) \\
+\quad 3       & 14,574 (19.8\%) \\
+\quad 4       & 13,751 (18.7\%) \\
+\quad 5 (Highest Income) & 13,158 (17.9\%) \\
+
+\midrule[\heavyrulewidth]
+% --- Health Resource Utilization ---
+\multicolumn{2}{@{}l@{}}{\textbf{Health Resource Utilization}} \\
+\midrule
+No. Physician Visits (MSP) & Mean (SD): 30.0 (30.1) \\
+\addlinespace[0.5em]
+No. Hospital Visits & Mean (SD): 0.4 (0.9) \\
+\addlinespace[0.5em]
+One Year Follow-up & \hphantom{0}2,256 (\hphantom{0}3.1\%) \\
+
+\midrule[\heavyrulewidth]
+% --- Comorbidities ---
+\multicolumn{2}{@{}l@{}}{\textbf{Comorbidities}} \\
+\midrule
+Charlson Comorbidity Index & Mean (SD): 0.4 (1.0) \\
+\addlinespace[0.5em]
+Alcoholism/Liver Disease & \hphantom{00,}874 (\hphantom{0}1.2\%) \\
+\addlinespace[0.5em]
+Angina & \hphantom{0}4,451 (\hphantom{0}6.0\%) \\
+\addlinespace[0.5em]
+Cancer & \hphantom{0}9,069 (12.3\%) \\
+\addlinespace[0.5em]
+Cerebrovascular Accident & \hphantom{0}1,406 (\hphantom{0}1.9\%) \\
+\addlinespace[0.5em]
+Chronic Renal Disease & \hphantom{00,}766 (\hphantom{0}1.0\%) \\
+\addlinespace[0.5em]
+Congestive Heart Failure & \hphantom{0}2,266 (\hphantom{0}3.1\%) \\
+\addlinespace[0.5em]
+COPD & \hphantom{0}8,578 (11.7\%) \\
+\addlinespace[0.5em]
+Coronary Heart Disease & \hphantom{0}6,474 (\hphantom{0}8.8\%) \\
+\addlinespace[0.5em]
+Diabetes & \hphantom{0}2,099 (\hphantom{0}2.9\%) \\
+\addlinespace[0.5em]
+Fractures & \hphantom{0}1,493 (\hphantom{0}2.0\%) \\
+\addlinespace[0.5em]
+Hypertension & 18,503 (25.1\%) \\
+\addlinespace[0.5em]
+Inflammatory Bowel Disease & \hphantom{00,}599 (\hphantom{0}0.8\%) \\
+\addlinespace[0.5em]
+Obesity & \hphantom{00,}329 (\hphantom{0}0.4\%) \\
+\addlinespace[0.5em]
+Peripheral Vascular Disease & \hphantom{0}1,878 (\hphantom{0}2.6\%) \\
+\addlinespace[0.5em]
+Sepsis & \hphantom{00,}537 (\hphantom{0}0.7\%) \\
+\addlinespace[0.5em]
+Surgery History & \hphantom{00,}651 (\hphantom{0}0.9\%) \\
+\addlinespace[0.5em]
+Trauma History & \hphantom{00,}162 (\hphantom{0}0.2\%) \\
+\addlinespace[0.5em]
+Varicose Veins & \hphantom{00,}908 (\hphantom{0}1.2\%) \\
+
+\midrule[\heavyrulewidth]
+% --- Medications ---
+\multicolumn{2}{@{}l@{}}{\textbf{Medications}} \\
+\midrule
+Anti-Diabetes Meds & \hphantom{0}4,473 (\hphantom{0}6.1\%) \\
+\addlinespace[0.5em]
+Aspirin Use & \hphantom{0}1,664 (\hphantom{0}2.3\%) \\
+\addlinespace[0.5em]
+Contraindicated Medications & \hphantom{0}1,877 (\hphantom{0}2.6\%) \\
+\addlinespace[0.5em]
+COX-2 Inhibitors & 10,570 (14.4\%) \\
+\addlinespace[0.5em]
+Cardiovascular Drugs & 23,669 (32.2\%) \\
+\addlinespace[0.5em]
+Dipyridamole Use & \hphantom{00,0}61 (\hphantom{0}0.1\%) \\
+\addlinespace[0.5em]
+Fibrates Use & \hphantom{00,}618 (\hphantom{0}0.8\%) \\
+\addlinespace[0.5em]
+Glucocorticoids Use & 17,490 (23.8\%) \\
+\addlinespace[0.5em]
+Hormone Therapy & \hphantom{0}6,696 (\hphantom{0}9.1\%) \\
+\addlinespace[0.5em]
+Statin Use & \hphantom{0}8,168 (11.1\%) \\
+\addlinespace[0.5em]
+Traditional NSAIDs & 34,593 (47.0\%) \\
+
+\end{longtable}
+
+\begin{table}[htbp]
+  \centering
+  % More descriptive caption incorporating outcome and key variables
+  \caption{Estimated Effect of Average Daily Glucocorticoid (GC) Dose  on Annual Healthcare Costs (\$) using Different Endogeneity Correction Methods}
+  \label{tab:estimation_results_healthcare_costs} % More descriptive label
+  % Using siunitx for alignment
+  \sisetup{input-symbols = {()}, % Define parentheses as input symbols for uncertainty
+           table-format = 1.4,  % Format for coefficients (1 digit before, 4 after)
+           table-space-text-post = ***, % Reserve space for significance stars
+           table-align-text-post = false,
+           nan-display = {---}} % How to display NaN
+  \begin{tabular}{l
+                  S[table-format=1.0, table-column-width=1.5cm] % K Selected
+                  S[table-format=1.4]  % Coeff Endog Est
+                  S[table-format=1.4]  % Coeff Endog SE
+                  }
+    \toprule
+    Estimation Method & {K Selected} & {GC Dose Coefficient ($\gamma$)} & {Standard Error ($\gamma$)} \\ % Clearer Header
+    \midrule
+    OLS         & {N/A}     & 2.4335*** & 0.0956 \\
+    IV (2SLS)   & {N/A}     & 2.0999*** & 0.1283 \\ % Added significance star based on SE
+    \addlinespace[0.5em]
+    2sCOPE-MDN (AIC) & {6}    & 2.1665*** & 0.1033 \\
+    2sCOPE-MDN (BIC) & {6}    & 2.1665*** & 0.1033 \\
+    2sCOPE-MDN (CV MSE) & {1} & 2.1862*** & 0.1029 \\
+    \bottomrule
+    \multicolumn{4}{l}{\footnotesize Dependent Variable: Average total direct healthcare cost per year (2023 CAD).} \\ % Added DV info
+    \multicolumn{4}{l}{\footnotesize GC Dose Variable: Average daily dose (\texttt{ann\_cumdos\_1yr}) in prednisone equivalents.} \\ % Added IV info
+    \multicolumn{4}{l}{\footnotesize All models control for baseline covariates listed in Table \ref{tab:cohort_chars_long_v1_centered}.} \\ % Added covariate info
+    \multicolumn{4}{l}{\footnotesize N = 73,612. Standard errors in parentheses.} \\
+    \multicolumn{4}{l}{\footnotesize K Selected: Number of mixture components selected for MDN.} \\ % Clarified K
+    \multicolumn{4}{l}{\footnotesize N/A: Not Applicable. Significance levels: *** p<0.001.} \\
+  \end{tabular}
+\end{table}
+
+Table \ref{tab:estimation_results_healthcare_costs} presents the estimated effect of average daily GC dose on annual healthcare costs. The IV analysis estimated an approximately \$2.10 per unit increase in GC dose. The 2sCOPE-MDN method produced highly consistent estimates across different model selection criteria for the number of MDN mixture components (K). Specifically, using AIC (K = 6) resulted in an estimated effect of \(\widehat{\gamma}_{2sCOPE-MDN(AIC)} = 2.1665\) (SE = 0.1033, p < 0.001). All estimates from the 2sCOPE-MDN approach were statistically significant and closely aligned with the IV estimate.
+
+\section{Conclusion}
+\label{sec:conclusion}
+Our MDN–Copula framework is more flexible than existing methods. For instance, Park and Gupta’s (2012) method implicitly assumes that the copula-transformed endogenous regressor is independent of the exogenous variables, which is equivalent to assuming that the conditional distribution of \(P_t\) is invariant with respect to \(X_t\). If \(P_t\) and \(X_t\) were truly independent, then \(P_t\) would not be a function of \(X_t\), and the first-stage model \(P_t = \delta'X_t + e_t\) would indeed be trivial (with \(\delta = 0\)). In our framework, however, we allow for the possibility that \(X_t\) explains some—but not all—variation in \(P_t\). The MDN is designed to flexibly capture this conditional relationship.  
+
+One limitation of the proposed 2sCOPE-MDN framework lies in its first-stage implementation, which utilizes a Mixture Density Network with Gaussian base components. While Gaussian mixtures are known to be universal approximators, their efficiency and accuracy may be suboptimal for highly skewed distributions with significant probability mass near a boundary, such as a Gamma distribution with a small shape parameter \cite{han_survival_2022}. In such cases, other base distributions, like the generalized logistic, may provide a better fit and a more accurate estimation of the conditional CDF. Therefore, while our method offers significant flexibility over more restrictive parametric approaches, its performance could potentially be enhanced for specific applications by exploring alternative base distributions within the MDN. Future research could investigate an adaptive framework where the choice of mixture components is tailored to the observed characteristics of the data, thereby increasing the robustness of the 2sCOPE-MDN approach across an even wider range of data-generating processes.

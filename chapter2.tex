@@ -1,0 +1,619 @@
+% --- CHAPTER 2: Paper 1 ---
+
+\chapter[Addressing Endogeneity in Count Data]{Addressing Endogeneity in Count Data Using a Two-Stage Copula Generated Regressor Approach}
+\label{chap:paper1}
+
+% Attribution for the paper
+\begin{center}
+    \textit{This chapter is based on the work: Zhao, K., Qian, Y., \& Xie, H. Addressing Endogeneity in Count Data Using a Two-Stage Copula Generated Regressor Approach.}
+\end{center}
+
+\section*{Abstract}
+Regressor endogeneity is a major challenge in causal analysis of observational data involving count outcomes like outpatient visits and job applications. Traditional solutions often rely on the instrumental variable approach, but this requires exogenous instruments that are rarely available, limiting its practicality. This study introduces an instrumental-free method to handle endogenous regressors in count regression models. The approach captures the dependence between endogenous regressors and unmeasured confounders using flexible empirical Gaussian copula models and corrects for endogeneity bias by adding a copula term to control for the effects of unmeasured confounders. We evaluate the two-stage copula-generated regressor approach using simulation studies and two empirical examples, demonstrating its efficacy in handling nonrandomized regressors in count data models. The simplicity and versatility of the approach make it feasible to use in many practical settings, especially for researchers grappling with endogeneity in observational count data and when no valid instruments are available.
+
+\section{Introduction}
+In many health and economic applications, the outcomes of interest are of count nature---for example, the number of hospital visits, job applications, patent filings, or bankruptcy cases. Count regression models are commonly used to accommodate the non-negativity and/or discreteness of such outcomes \cite{cameron_regression_2013}. Consistent estimation of the count regression models relies on the key assumption of regressor exogeneity, meaning that the unobserved heterogeneity must be uncorrelated with the observed regressors. To date, the current count models has focused mostly on the case where the unobserved heterogeneity and the measured regressors are independent.
+
+However, in non-experimental settings, this assumption is often questionable. { For example, omitted covariates such as health endowments (genetic traits or environmental factors), could cause the endogeneity of maternal smoking when examining the role of maternal smoking on birthweight, since health endowments may influence both smoking behavior and birth outcomes \cite{mullahy_instrumental-variable_1997}. Failure to account for the nonzero correlations between endogenous regressors and heterogeneity would in general result in inconsistent estimates of the parameters of interest. This occurs because the key population orthogonality condition required for consistency in methods like maximum likelihood (ML) and quasi-ML (QML) is violated. As a result, researchers often encounter the significant challenge of obtaining consistent estimates of count regression models with potentially endogenous regressors when using observational data. } Other possible sources of heterogeneity correlations are measurement errors, simultaneous causality.
+
+While randomization is recognized as a gold standard in establishing causality, it is often infeasible, impractical, or ethically impermissible in many research settings. To address endogeneity in observational studies, a classical approach involves the use of instrumental variables (IVs). An ideal IV must satisfy two key conditions: it must be correlated with the endogenous regressor through a well-understood and validated mechanism (the relevance condition), and it must be uncorrelated with the unobserved heterogeneity influencing the outcome (the exclusion restriction). Despite the well-developed IV theory, identifying valid instruments that satisfy both conditions remains a persistent challenge in empirical research.
+
+In this study, we introduce the Two-Stage Copula Endogeneity Correction methods, which include 2sCOPE-CountML and 2sCOPE-CountQML, tailored for count data models. These methods overcome the limitations of traditional instrumental variable (IV) methods, which often struggle with the need to find valid instruments. The 2sCOPE-CountML method utilizes a Gaussian copula-based framework to directly model the dependency structure between endogenous regressors, exogenous variables, and the error term, allowing for a more refined correction for endogeneity without the stringent requirements associated with IV methods. While, in most cases, methods less demanding of distributional assumptions are more practical and preferable. The 2sCOPE-CountQML method extends the 2sCOPE-CountML approach by further relaxing the assumption of normality for the heterogeneity term. It assumes that the structural error consists of both a normal component and a non-parametric distribution component that is not correlated with the endogenous variable. This method builds on the Gaussian copula framework to jointly model the endogenous regressor, the exogenous variable, and the normal component of the unobserved heterogeneity. By doing so, it provides greater flexibility in handling data with nonnormal error structures, which is particularly beneficial in many applied research settings where strict normality assumptions are unrealistic. Central to our approach is the recognition of structural error, which includes all unexplained influences on the dependent variable, such as unobserved heterogeneity. Both 2sCOPE-CountML and 2sCOPE-CountQML methods address this issue by using copula-generated residuals from the relationship between endogenous and exogenous variables. These residuals capture the impact of unobserved heterogeneity and are included as additional regressors in the model, effectively correcting for endogeneity bias.
+
+Our work stands out for a few reasons. First, we are among the pioneers in formalizing the theoretical underpinnings of copula correction methods for count data, providing rigorous proofs that establish the consistency of our approach (see Appendix~\ref{app:proof}). Recent studies highlight a significant gap in the literature concerning the absence of theoretical proofs for the necessary model identification conditions and the properties of consistency in copula correction methods \cite{haschka_endogeneity_2022}. Our theoretical proofs fill this crucial knowledge gap, paving the way for innovative approaches to tackle endogeneity in observational studies without IV for count data. Second, we introduce a dual-model framework that allows researchers to balance robustness against efficiency. The highly robust 2sCOPE-CountQML method relaxes the restrictive normality assumption for unobserved heterogeneity, making it resilient to model misspecification. In parallel, the 2sCOPE-CountML method offers potential efficiency gains and enables the use of likelihood-based tools for model assessment and selection, which is advantageous when its stronger distributional assumptions can be justified. Finally, our framework provides a powerful and flexible instrument-free alternative which allows researchers to draw causal inferences from observational count data without the need for valid instruments.
+
+We begin by presenting a comprehensive literature review in the next section, where we explore various strategies developed to tackle endogeneity, including both traditional IV approaches and innovative instrument-free methods. Following the literature review, we discuss the theoretical framework underpinning our proposed model, detailing the assumptions essential for addressing endogeneity in count outcomes. Subsequent sections focus on the empirical application of our model. We demonstrate its efficacy through a series of simulation and case studies. In these studies, we compare our findings with existing methods, thereby highlighting the advantages and limitations of our approach. The paper concludes with a discussion on the implications of our research, along with suggestions for future research directions.
+
+\section{Literature Review}
+
+A diverse range of methods have been developed to draw causal inferences for count data in marketing, economics, and statistics literature. Randomized assignment, such as controlled laboratory experiments and field experiments, is widely regarded as the gold standard for estimating causal effects \cite{johnson_ghost_2017, godes_firm-created_2009}. When high-cost randomized experiments are not viable, quasi-experimental designs such as regression discontinuity, difference-in-difference, and synthetic control are used to mimic randomized experiments and to enable the identification of causal effects by leveraging observational data. Quasi-experimental designs, while valuable, come with specific requirements regarding data and structure and are not designed to address the broader challenge of endogenous regressors in causal inference using observational data.
+
+In observational studies involving count outcomes, the IV approach is prevalently employed to tackle endogeneity. The most commonly used instrumental variables are lagged variables, costs, fixed effects and Hausman-style variables. These have been extensively discussed in the literature, underscoring a general IV strategy for consistent estimation \cite{windmeijer_endogeneity_1997,mullahy_instrumental-variable_1997,terza_estimating_1998,terza_two-stage_2008,semykina_estimating_2010,cameron_regression_2013}. For count data, Mullahy \cite{mullahy_instrumental-variable_1997} highlights the importance of tackling unobserved heterogeneity in count data models, advocating for a moment-based nonlinear IV strategy as a solution to potential inconsistent estimates arising from correlated unobservables and covariates. More recently, Zimmer \cite{zimmer_using_2018} presents a likelihood-based method for identifying and estimating the coefficient of a binary endogenous regressor in a Poisson regression using copula. However, the challenge in the context of count data models lies in identifying valid instruments that meet the criteria of relevance and exclusion restrictions. In empirical research, there's a tendency to concentrate mainly on how strong an IV is, while the equally important aspect of its validity often receives less attention \cite{wooldridge_econometric_2010}. This oversight casts doubt on the reliability of the IV method in mitigating endogeneity within count data models, leaving it ambiguous whether such an approach effectively resolves or, conversely, compounds endogeneity issues \cite{papies_addressing_2017}.
+
+In response to the practical challenges of finding valid instrumental variables, a variety of instrument-free methods have emerged as powerful alternatives. A practical guide~\cite{qian_practical_2024} systematically reviews these modern advances, which address endogeneity by leveraging assumptions about the model’s structure rather than relying on external instruments. The landscape of these techniques is broad, including the Higher Moments (HM) estimator~\cite{lewbel_constructing_1997}, Identification through Heteroscedasticity (IH)~\cite{rigobon_identification_2003}, the Latent Instrumental Variable (LIV) method~\cite{ebbes_solving_2005}, and the deconfounder technique~\cite{wang_blessings_2019}. Most prominently, the field has seen a significant focus on copula-based approaches.
+
+Many of the non-copula methods, such as LIV, operate by decomposing the endogenous regressor ($X = f(Z)+v$) and treating one component as exogenous. However, the critical assumption that this component is truly exogenous can be difficult to justify in practice~\cite{ebbes_frugal_2009}. Copula methods, the central focus of the guide in~\cite{qian_practical_2024}, offer a distinct advantage by directly modeling the dependency structure between the regressor and the error term, thereby avoiding this problematic assumption. Park and Gupta \cite{park_handling_2012} introduced an alternative IV-free method that does not necessitate the exogeneity of $f(Z)$. This method employs a copula approach to manage endogeneity, which emerges from the correlation between the endogenous regressor and the normally distributed error term in a linear model, utilizing a Gaussian copula for its flexible correlation structure. However, the copula correction methods also require the distinctiveness between the distributions of the endogenous regressor and the error term. Recently, Yang et al.\cite{yang_addressing_2024} highlighted a key advantage in their methodology, which carefully addresses the implicit assumption in the model by Park and Gupta that all exogenous regressors are uncorrelated with the copula control function (CCF)—a linear combination of copula transformations of endogenous regressors used to mitigate endogeneity. Substantial biases could arise if this assumption fails, especially in the presence of strong correlations between the CCF and exogenous variables.
+
+As discussed earlier, dealing with the potential endogeneity in count data models is complicated by the fact that the dependent variable is by nature non-negative (count) valued. In our paper, we advanced the 2sCOPE framework to address the intricacies of count data by leveraging ML and QML, thus giving rise to the 2sCOPE-CountML and 2sCOPE-CountML models. This paper delineates the theoretical underpinnings of 2sCOPE-CountML and 2sCOPE-CountML models, corroborated by rigorous proofs, and evaluates its performance through both simulated scenarios and empirical applications. The findings affirm that 2sCOPE-CountML and 2sCOPE-CountML models are well-suited for count data analysis, leveraging exogenous variables to enhance model identification.
+
+\section{Methods}
+\subsection{Count Regression Models with Endogenous Regressors}
+We approach the problem of regressor endogeneity from the perspective of omitted variables \cite{wooldridge_econometric_2010}. Let \( y_i \) be the scalar count-valued outcome variable of interest. We assume the following log-linear structural model of interest with unobserved heterogeneity:
+\begin{equation}
+\label{eq:Main}
+\log(E(Y_i | X_i, W_i, \xi_i)) = \mu + X_i \alpha + W_i' \beta + \xi_i,
+\end{equation}
+where $i=1,2,\dots, N$ indexes cross-sectional units, $\mu$ is the constant term, $X_i$ is a ($1*1$) continuous endogenous regressor, $W_i$ is a ($k*1$) vector of exogenous regressors and $Y_i$ a ($1*1$) count-valued outcome variable. The unobserved heterogeneity component is captured by a random variable $\xi_i$, and ($\mu, \alpha, \beta$) are structural model parameters. The endogeneity problem arises from the correlation between the endogenous variable and this heterogeneity, specifically $\text{Cov}(X_i, \xi_i) \neq 0$. Furthermore, the presence of the random component $\xi_i$ within the exponentiated rate parameter causes overdispersion in the count outcome (see proof in Appendix), which makes it inappropriate to use a standard Poisson regression model that assumes equidispersion.
+
+The main focus is to consistently estimate $\alpha$, the causal effect of $X_i$ when holding all other factors constant. Given that the unobserved heterogeneity creates both endogeneity and overdispersion, a simple Poisson regression that ignores $\xi_i$ would yield biased estimates of $\alpha$ and invalid statistical inference. We therefore employ two distinct two-step copula-based estimators that differ fundamentally in how they address the remaining heterogeneity after the control function is included.
+
+The \textbf{2sCOPE-CountQML} is a quasi-maximum likelihood estimator designed for robustness. Its validity rests only on the correct specification of the conditional mean. After introducing the control function to account for endogeneity, this approach treats any remaining unobserved heterogeneity as part of a composite error term. It does not make any specific distributional assumption about this heterogeneity. Instead, it uses a `quasipoisson` likelihood in the second stage, which accommodates the overdispersion by estimating a dispersion parameter to scale the standard errors appropriately. It is robust precisely because it avoids making strong assumptions about the shape of the unobserved heterogeneity.
+
+In contrast, the \textbf{2sCOPE-CountML} is a full maximum likelihood estimator that aims for greater statistical efficiency by modeling the entire conditional distribution. This method assumes that the remaining heterogeneity, after controlling for endogeneity, follows a specific probability distribution (typically Gaussian). To correctly specify the likelihood of the observed data, this unobserved component cannot be ignored or absorbed into an error term; it must be integrated out. This integration requires specifying a generalized linear mixed-effects model (GLMM) in the second stage, where the heterogeneity is explicitly modeled as a random effect. While this approach can yield more efficient estimates, its consistency depends on the correctness of this additional distributional assumption.
+
+Throughout the paper, we assume no particular distributional forms (e.g., Poisson for $Y_i$ or a gamma distribution for $\xi_i$). The model in Equation \eqref{eq:Main} is defined solely by its log-linear mean structure, making our proposed methods applicable to a broad class of non-integer outcomes.
+
+\subsection{Proposed Method: 2sCOPE-CountQML}
+In this study, we employ a copula to model the dependence between endogenous regressors and unobserved heterogeneity. Rooted in Sklar's Theorem \cite{sklar_fonctions_1959}, copulas are mathematical functions that bind univariate marginal distributions into a joint multivariate distribution, decoupling dependence structures from the modeling of the marginal distributions \cite{nelsen_introduction_2006}. Formally, for any joint cumulative distribution, $H(x_1, \dots, x_d)$, with marginal CDFs $F_1(x_1), \dots, F_d(x_d)$, can be linked by a copula function $C$ such that:
+\begin{equation}
+    H(x_1, \dots, x_d) = C(F_1(x_1), \dots, F_d(x_d)).
+\end{equation}
+This theorem is powerful because it separates the modeling of the dependence structure from the modeling of arbitrary marginal distributions (e.g., skewed or multimodal) while capturing the dependence structure separately through the copula function $C(\cdot, \cdot)$.
+
+Among various copula families, the Gaussian copula is particularly favored for a few reasons. First, Gaussian copula is immune to the misspecification of marginal distributions and can robustly model complex dependencies even when the regressors are non-normal, skewed, or truncated. Second, because the Gaussian copula model depends on the rank-order of raw data, it preserves the key distributional features of the data that are critical for model identification. Third, compared to other complex multivariate models, the computational burden of Gaussian copulas increases at a much slower rate as more variables are added \cite{qian_practical_2024}. A $d$-dimensional Gaussian copula is defined by its correlation matrix $\mathbf{R}$ as:
+\begin{equation}
+    C_{\mathbf{R}}(u_1, \dots, u_d) = \phi_{\mathbf{R}}(\phi^{-1}(u_1), \dots, \phi^{-1}(u_d)),
+\end{equation}
+where $u_k = F_k(x_k)$, $\phi^{-1}$ is the inverse of the standard normal CDF, and $\phi_{\mathbf{R}}$ is the CDF of a multivariate normal distribution with a mean vector of zeros and correlation matrix $\mathbf{R}$.
+
+In particular, using a Gaussian copula model to model the joint distribution of endogenous regressor, the exogenous variable, and unobserved heterogeneity allows for relaxation of two key assumptions imposed by Park and Gupta's original copula method \cite{park_handling_2012}: uncorrelatedness assumption between the copula-transformed endogenous regressor and the exogenous regressors and the nonnormality assumption on the endogenous regressors \cite{yang_addressing_2024}.
+
+Nevertheless, both existing copula correction methods assume that the heterogeneity term $\xi_i$ is normally distributed. In many applied settings, however, the normality assumption for $\xi_i$ can be overly restrictive and unrealistic. To further relax this assumption, we propose a two‐stage copula method for count data within a quasi‐maximum likelihood framework (2sCOPE-CountQML). In our approach, the heterogeneity term \(\xi_i\) is decomposed into two components: a normally distributed component \(\tau_i\), which is responsible for inducing endogeneity, and a nonparametric component \(\upsilon_i\) that is assumed to be uncorrelated with the endogenous variable. Formally, we write
+\begin{equation}
+\label{eq:hetro_decomposition}
+\xi_i = \tau_i + \upsilon_i,
+\end{equation}
+where \(\tau_i\) is normally distributed and \(\upsilon_i\) remains unspecified.
+
+The 2sCOPE-CountQML method also builds on the Gaussian copula framework \cite{yang_addressing_2024} to jointly model the endogenous regressor, $X_i$, the exogenous variable, $W_i$, and the normal component of the unobserved heterogeneity, $\tau_i$. The joint distribution is specified as follows:
+
+\begin{equation}
+\label{eq:GaussianCopula2}
+\begin{pmatrix}X_i^*\\
+W_i^*\\
+\tau_i^*
+\end{pmatrix}  \sim  N\left[\left(\begin{array}{c}
+0\\
+0\\
+0
+\end{array}\right),\left(\begin{array}{ccc}
+1 & \rho_{xw} & \rho_{x\tau}\\
+\rho_{xw} & 1 & 0\\
+\rho_{x\tau}  & 0 & 1
+\end{array}\right)\right],
+\end{equation}
+where $X_i^* = \phi^{-1}(H(X_i))$, $W_i^* = \phi^{-1}(L(W_i))$, and $\tau_i^*=\phi^{-1}(G(\tau_i))$, and $H(\cdot)$, $L(\cdot)$ and $G(\cdot)$
+are marginal CDFs of $X_i, W_i$ and $\tau_i$ respectively. Specifically, we have:
+
+\begin{equation}
+\label{eq:ptstar_wtstar}
+log(E(Y_i|X_i,W_i,\xi_i))=\mu+X_i\alpha+W_i'\beta+\tau_i+\upsilon_i
+\end{equation}
+
+\begin{equation}
+\label{eq:firststage}
+X_i^*=W_i^{*'}\gamma+\epsilon_i
+\end{equation}
+where the two error terms $\epsilon_i$ and $\tau_i$ are correlated because of the endogeneity of $X_i$. Under the Gaussian copula assumption, the standardized trivariate vector $(\xi_i^*, X_i^*,W_i^*)$ follows a standard multivariate normal distribution. This dependence structure is formally expressed using the Cholesky decomposition in Equation \eqref{eq:GaussianCopula_rewritten2}, which represents the standardized variates as a linear combination of three independent, standard normal variables $(\omega_{1,i},\omega_{2,i},\omega_{3,i})$:
+
+\begin{equation}
+\label{eq:GaussianCopula_rewritten2}
+\begin{pmatrix}
+X_i^*\\[1mm]
+W_i^*\\[1mm]
+\tau_i^*
+\end{pmatrix}
+=
+\begin{pmatrix}
+1 & 0 & 0\\[1mm]
+\rho_{xw} & \sqrt{1-\rho_{xw}^2} & 0\\[1mm]
+\rho_{x\tau} & \displaystyle \frac{-\rho_{xw}\rho_{x\tau}}{\sqrt{1-\rho_{xw}^2}} & 1
+\end{pmatrix}
+\begin{pmatrix}
+\omega_{1,i}\\[1mm]
+\omega_{2,i}\\[1mm]
+\omega_{3,i}
+\end{pmatrix},
+\end{equation}
+with
+\[
+\begin{pmatrix}
+\omega_{1,i}\\[0.5mm]
+\omega_{2,i}\\[0.5mm]
+\omega_{3,i}
+\end{pmatrix}
+\sim N\!\left(
+\begin{pmatrix}
+0\\[0.5mm]
+0\\[0.5mm]
+0
+\end{pmatrix},
+I_3
+\right).
+\]
+From Equation \(\eqref{eq:GaussianCopula_rewritten2}\) the first-stage regression for the transformed \(X_i\) takes the form:
+\[
+X_i^* = \rho_{xw}\,W_i^* + \sqrt{1-\rho_{xw}^2}\,\omega_{2,i}.
+\]
+Thus, we define the generated control function as
+\[
+\epsilon_i = \sqrt{1-\rho_{xw}^2}\,\omega_{2,i}.
+\]
+
+Substituting the decomposition \(\xi_i = \tau_i + \upsilon_i\) (with \(\tau_i = \sigma_{\tau}\,\tau_i^*\)) into the structural equation
+\begin{equation}
+\label{eq:structural}
+\log\Bigl(E(Y_i\mid X_i, W_i, \xi_i)\Bigr) = \mu + X_i\alpha + W_i'\beta + \xi_i,
+\end{equation}
+we obtain
+\begin{align}
+\log\Bigl(E(Y_i\mid X_i, W_i, \xi_i)\Bigr)
+&= \mu + X_i\alpha + W_i'\beta + \tau_i + \upsilon_i \nonumber\\[1mm]
+&= \mu + X_i\alpha + W_i'\beta + \sigma_{\tau}\,\tau_i^* + \upsilon_i \nonumber\\[1mm]
+&= \mu + X_i\alpha + W_i'\beta + \frac{\sigma_{\tau}\rho_{x\tau}}{1-\rho_{xw}^2}\,X_i^* - \frac{\sigma_{\tau}\rho_{x\tau}\rho_{xw}}{1-\rho_{xw}^2}\,W_i^* \nonumber\\[1mm]
+&\quad\quad + \sigma_{\tau}\sqrt{1-\rho_{x\tau}^2-\frac{\rho_{xw}^2\rho_{x\tau}^2}{1-\rho_{xw}^2}}\,\omega_{3,i} + \upsilon_i \nonumber\\[1mm]
+&= \mu + X_i\alpha + W_i'\beta + \frac{\sigma_{\tau}\rho_{x\tau}}{1-\rho_{xw}^2}\,\epsilon_i + \tilde{e}_i, \label{eq:structural_QML}
+\end{align}
+where \(\delta = \sigma_{\tau}\rho_{x\tau}/(1-\rho_{xw}^2)\) is the coefficient on the copula-generated control function \(\epsilon_i\), and \(\tilde{e}_i\) is an additional error component. The new unobservable term is
+\[
+\tilde{e}_i = \sigma_{\tau}\sqrt{1-\rho_{x\tau}^2-\frac{\rho_{xw}^2\rho_{x\tau}^2}{1-\rho_{xw}^2}}\,\omega_{3,i} + \upsilon_i.
+\]
+
+The essence of 2sCOPE-CountQML outlined in equation \eqref{eq:structural_QML} lies in leveraging the fact that, upon conditioning on $\epsilon_i$, the new heterogeneity $\tilde{e_i}$ becomes uncorrelated with both $X_i$ and $W_i$. From this perspective, $\epsilon_i$ functions as a (scaled) CCF, mitigating the endogeneity bias. Equation \eqref{eq:structural_QML} suggests adding the estimate of the error term $\epsilon_i$ from the first stage regression as a generated regressor to the outcome regression controls for the endogeneity of $X_i$. Furthermore, its coefficient $\epsilon_i$ measures the strength of endogeneity of $X_i$ where a statistically significant non-zero estimate of the coefficient of $\epsilon_i$ signals the presence of endogeneity \cite{trivedi_copula_2007}.
+
+Estimating the structural model \eqref{eq:structural_QML} via QML does not require a full specification of the distribution of \(Y_i\); instead, we rely on a correctly specified conditional mean and a working variance function. Since $\tilde{e_i}$ is independent of \(X_i\), \(W_i\) and \(\epsilon_i\), exponentiating both sides of \eqref{eq:structural_QML} gives
+\[
+E(Y_i \mid X_i, W_i, \epsilon_i, \tilde{e}_i) = \exp\Bigl(\mu + X_i\alpha + W_i'\beta + \delta\,\epsilon_i\Bigr)\exp(\tilde{e}_i).
+\]
+Because \(\tilde{e}_i\) is a random variable, its effect on the conditional mean is obtained by taking its expectation:
+\[
+E(Y_i \mid X_i, W_i, \epsilon_i) = \exp\Bigl(\mu + X_i\alpha + W_i'\beta + \delta\,\epsilon_i\Bigr) E\Bigl[\exp(\tilde{e}_i)\Bigr].
+\]
+This constant \(E[\exp(\tilde{e}_i)]\) is assumed to be finite and can be absorbed into the intercept by redefining
+\[
+\mu^* = \mu + \log\Bigl(E\bigl[\exp(\tilde{e}_i)\bigr]\Bigr).
+\]
+Thus, the conditional mean can be written as
+\begin{equation}
+\label{eq:lambda}
+\lambda_i = E(Y_i \mid X_i, W_i, \epsilon_i) = \exp\Bigl(\mu^* + X_i\alpha + W_i'\beta + \delta\,\epsilon_i\Bigr).
+\end{equation}
+
+For the QML estimation, we assume that the variance of \(Y_i\) satisfies the working relationship
+\begin{equation}
+\label{eq:variance}
+\operatorname{Var}(Y_i \mid X_i, W_i, \epsilon_i) = \phi\,\lambda_i,
+\end{equation}
+with \(\phi\) denoting an overdispersion parameter. Maximizing the corresponding quasi log-likelihood yields consistent estimates of \(\alpha\), \(\beta\), and \(\delta\) provided that the conditional mean model \eqref{eq:lambda} is correctly specified—even if the full distribution of \(Y_i\) is misspecified. Furthermore, even if the working variance model in \eqref{eq:variance} is misspecified, the resulting estimator remains consistent, though with a potential loss in efficiency.
+
+\subsection{Alternative Method: 2sCOPE-CountML}
+
+While 2sCOPE-CountQML relaxes the full normality assumption on the heterogeneity term, one may prefer to impose full normality on \(\xi_i\) for potential efficiency gain of the estimator when this assumption is practical. This method also enjoys the availability of likelihood-based model assessment and selection, such as AIC and BIC, brought by the full likelihood framework. This alternative method, termed 2sCOPE-CountML, also relies on the Gaussian copula framework to jointly model the endogenous regressor \(X_i\), the exogenous variable \(W_i\), and the heterogeneity \(\xi_i\) under the assumption that \(\xi_i\) is entirely normally distributed. In effect, this specification corresponds to the special case of the QML method where the nonparametric component is set to zero (i.e., \(\upsilon_i=0\) in \(\xi_i=\tau_i+\upsilon_i\)). In this setting, the full heterogeneity is captured by $\xi_i$.
+
+Specifically, Gaussian copula implies that $[X_i^*,W_i^*, \xi_i^* ]$ follows the multivariate normal distribution:
+
+\begin{equation}
+\label{eq:GaussianCopula}
+\begin{pmatrix}X_i^*\\
+W_i^*\\
+\xi_i^*
+\end{pmatrix}  \sim  N\left[\left(\begin{array}{c}
+0\\
+0\\
+0
+\end{array}\right),\left(\begin{array}{ccc}
+1 & \rho_{xw} & \rho_{x\xi}\\
+\rho_{xw} & 1 & 0\\
+\rho_{x\xi}  & 0 & 1
+\end{array}\right)\right],
+\end{equation}
+where $X_i^* = \phi^{-1}(H(X_i))$, $W_i^* = \phi^{-1}(L(W_i))$, and $\tau_i^*=\phi^{-1}(G(\xi_i))$, and $H(\cdot)$, $L(\cdot)$ and $G(\cdot)$
+are marginal CDFs of $X_i, W_i$ and $\xi_i$ respectively. The challenge arises from
+$\xi_i$ potentially being a problematic unobservable, as it may be correlated with the regressor  $X_i$, leading to endogeneity.
+
+As in the 2sCOPE-QML approach, we proceed with a two-stage procedure. The key distinction in the 2sCOPE-ML approach is that we do require the full heterogeneity \(\tau_i\) to be normally distributed. In the first stage, we express the transformed endogenous regressor as a linear function of the transformed exogenous variables:
+
+\begin{equation}
+\label{eq:ptstar_wtstar_ML}
+log(E(Y_i|X_i,W_i,\xi_i))=\mu+X_i\alpha+W_i'\beta+\xi_i
+\end{equation}
+
+\begin{equation}
+\label{eq:firststage_ML}
+X_i^*=W_i^{*'}\gamma+\epsilon_i
+\end{equation}
+where the two error terms $\epsilon_i$ and $\xi_i$ are correlated because of the endogeneity of $X_i$. Similar to \eqref{eq:GaussianCopula_rewritten2}, we reexpress the Gaussian copula model \eqref{eq:GaussianCopula} as shown below:
+
+\begin{equation}
+\label{eq:GaussianCopula_rewritten}
+\begin{pmatrix}X_i^*\\
+W_i^*\\
+\xi_i^*
+\end{pmatrix}  =  \left(\begin{array}{ccc}
+1&0&0\\
+\rho_{xw}& 1-\rho_{xw}^2&0\\
+\rho_{x\xi}  & \frac{-\rho_{xw}\rho_{x\xi}}{\sqrt{1-\rho_{xw}^2}} & 1
+\end{array}\right).\left(\begin{array}{c}
+\omega_{1,i}\\
+\omega_{2,i}\\
+\omega_{3,i}
+\end{array}\right)
+\end{equation}
+
+Given the above joint normal distribution for $(X_i^*,W_i^*,\xi_i^*)$ and $\xi_i=\sigma_{_\xi}\xi_i^*$, we have
+\begin{equation}
+X_i^*=\rho_{pw}W_i^*+\sqrt{1-\rho_{xw}^2}.\omega_{2,i}
+\end{equation}
+which shows $\gamma$ in \eqref{eq:firststage} is $\rho_{xw}$ and $\epsilon_i=\sqrt{1-\rho_{xw}^2}.\omega_{2,i}$ and
+
+\begin{align}
+\log(E(Y_i|X_i,W_i,\xi_i)) &= \mu + X_i\alpha + W_i'\beta + \xi_i \nonumber \\
+&= \mu + X_i\alpha + W_i'\beta + \sigma_{\xi}\xi_i^* \nonumber \\
+&= \mu + X_i\alpha + W_i'\beta + \frac{\sigma_{\xi}\rho_{x\xi}}{1-\rho_{xw}^2}X_i^* + \frac{-\sigma_{\xi}\rho_{xw}\rho_{x\xi}}{1-\rho_{xw}^2}W_i^* + \sigma_{\xi}\sqrt{1-\rho_{x\xi}^2-\frac{\rho_{xw}^2\rho_{x\xi}^2}{1-\rho_{xw}^2}}\omega_{3,i} \nonumber \\
+&= \mu + X_i\alpha + W_i'\beta + \frac{\sigma_{\xi}\rho_{x\xi}}{1-\rho_{xw}^2}(X_i^* - \rho_{xw}W_i^*) + \sigma_{\xi}\sqrt{1-\rho_{x\xi}^2-\frac{\rho_{xw}^2\rho_{x\xi}^2}{1-\rho_{xw}^2}}\omega_{3,i} \nonumber \\
+&= \mu + X_i\alpha + W_i'\beta + \frac{\sigma_{\xi}\rho_{x\xi}}{1-\rho_{xw}^2}\epsilon_i + \sigma_{\xi}\sqrt{1-\rho_{x\xi}^2-\frac{\rho_{xw}^2\rho_{x\xi}^2}{1-\rho_{xw}^2}}\omega_{3,i} \label{eq:yt_epsilon}
+\end{align}
+
+Alternatively, because full normality is imposed on \(\xi_i\), we can construct and maximize the full likelihood function for the count outcome thereby potentially achieving efficiency gains relative to the QML approach. Specifically, if $E(Y_i\mid X_i,W_i,\epsilon_i,\omega_{3,i})$ is assumed to be known up to parameters
+(e.g., $Y_i\mid X_i,W_i,\epsilon_i,\omega_{3,i}$ follows a Poisson distribution with parameter
+$\lambda(X_i,W_i,\epsilon_i,\omega_{3,i})$, and if the random effect can be assumed
+to be known up to parameters (e.g., $\omega_{3,i}$ follows a standard normal
+distribution), then the marginal
+distribution of $Y_i\mid X_i,W_i,\epsilon_i$ is given by:
+\[
+f(Y_i\mid X_i,W_i,\epsilon_i) = \int f(Y_i\mid X_i,W_i,\epsilon_i,\omega_{3,i}) \, h(\omega_{3,i} \mid X_i,W_i,\epsilon_i) \, d\omega_{3,i}= \int f(Y_i\mid X_i,W_i,\epsilon_i,\omega_{3,i}) \, h(\omega_{3,i}) \, d\omega_{3,i}.
+\]
+
+Given that the second‐stage model \eqref{eq:yt_epsilon}, the conditional mean is
+\[
+\lambda_i(\omega_{3,i})=\exp\Bigl\{\mu + X_i\alpha + W_i'\beta + \frac{\sigma_{\xi}\rho_{x\xi}}{1-\rho_{xw}^2}\epsilon_i + \sigma_{\xi}\sqrt{1-\rho_{x\xi}^2-\frac{\rho_{xw}^2\rho_{x\xi}^2}{1-\rho_{xw}^2}}\omega_{3,i}\Bigr\}.
+\]
+Assuming that, conditional on \(X_i\), \(W_i\), \(\epsilon_i\), and \(\omega_{3,i}\), the outcome \(Y_i\) follows a Poisson distribution,
+\[
+P(Y_i=y\mid X_i,W_i,\epsilon_i,\omega_{3,i})=\frac{\lambda_i(\omega_{3,i})^{y}\exp\{-\lambda_i(\omega_{3,i})\}}{y!},
+\]
+and given \(\omega_{3,i}\) is standard normally distributed, i.e.,
+\[
+\omega_{3,i}\sim N(0,1),
+\]
+the marginal likelihood for observation \(i\) is obtained by integrating out \(\omega_{3,i}\):
+\[
+f(Y_i\mid X_i,W_i,\epsilon_i)=\int_{-\infty}^{\infty}\frac{\lambda_i(\omega)^{y_i}\exp\{-\lambda_i(\omega)\}}{y_i!}\cdot\frac{1}{\sqrt{2\pi}}\exp\Bigl(-\frac{\omega^2}{2}\Bigr)d\omega,
+\]
+Thus, the full likelihood function for \(N\) observations is
+\[
+\mathcal{L}(\mu,\alpha,\beta)=\prod_{i=1}^{N}f(Y_i\mid X_i,W_i,\epsilon_i),
+\]
+
+Here, the copula-generated control function \(\epsilon_i\) is treated as known from the first-stage estimation, while the latent heterogeneity represented by \(\omega_{3,i}\) is integrated out. Maximization of \(\mathcal{L}(\mu,\alpha,\beta)\) with respect to the parameters yields consistent estimates and is equivalent to estimating a random-effects Poisson model.
+
+In summary, within the specified Gaussian copula framework, 2sCOPE-CountQML and 2sCOPE-CountML utilize a sequence of equations akin to the two-stage least squares method using IVs. The first stage involves regressing the transformed endogenous regressor \(X_i^*\) on the transformed exogenous variable \(W_i^*\) to obtain the residuals, which serve as the CCF. The second stage incorporates this CCF into the structural equation to correct for endogeneity bias. Because the augumented model explicitly conditions on the CCF which serves as a proxy of the unubserved heterogeneity, the endogeneity bias is effectively mitigated. This two-stage process provides consistent estimates of the causal effect of \(X_i\) (See proof in the Appendix).
+
+\section{Simulation Study and Empirical Applications}
+\label{sec:examples}
+
+Our approach was assessed using both simulated and real-world datasets. Monte Carlo simulations were employed to evaluate the performance of the proposed method specifically in the context of endogeneity. We also considered a real-world dataset showing that we could replicate the findings of a previous study of birth weight without IVs. Furthermore, we applied the proposed method to health administrative data in British Columbia (BC) to identify the causal effect of GC on the infection count.
+
+\subsection{Simulation}
+In the simulation study, we explored the effectiveness of the 2sCOPE-CountML and 2sCOPE-CountQML frameworks in addressing endogeneity within count data models. Specifically, the simulation was designed to assess the bias when confronted with endogenous regressors and nonnormally distributed heterogeneity. The goal is to compare the performance of the conventional QML {Poisson regression against our proposed 2sCOPE-CountQML and 2sCOPE-CountML methods.
+
+Our simulation models a count outcome when endogenous regressor and exogenous regressor are correlated. The data-generating process (DGP) implemented incorporates a Gaussian copula dependency structure among the endogenous regressor ($X_i$), the exogenous regressor ($W_i$), and the heterogeneity term ($\xi_i$). Specially, DGP is summarized below:
+
+\begin{equation}
+\label{eq:GaussianCopula_simulation}
+\begin{pmatrix}X_i^*\\
+W_i^*\\
+\tau_i^*
+\end{pmatrix}  \sim  N\left[\left(\begin{array}{c}
+0\\
+0\\
+0
+\end{array}\right),\left(\begin{array}{ccc}
+1 & \rho_{pw} & \rho_{p\tau}\\
+\rho_{pw} & 1 & 0\\
+\rho_{p\tau}  & 0 & 1
+\end{array}\right)\right]
+=  N\left[\left(\begin{array}{c}
+0\\
+0\\
+0
+\end{array}\right),\left(\begin{array}{ccc}
+1 & 0.5 & 0.5\\
+0.5 & 1 & 0\\
+0.5  & 0 & 1
+\end{array}\right)\right]
+\end{equation}
+where $X_i^* = \phi^{-1}(H(X_i))$, $W_i^* = \phi^{-1}(L(W_i))$, and $\tau_i^*=G^{-1}(G(\tau_i))$, and $H(\cdot)$, $L(\cdot)$ and $G(\cdot)$
+are marginal CDFs of $X_i, W_i$ and $\tau_i$ respectively.
+
+\begin{equation}
+\xi_i=G^{-1}(U_{\xi,i})=G^{-1}(\phi(\xi_i^*))=\phi^{-1}(\phi(\xi_i^*))=\xi_i^*
+\end{equation}
+
+\begin{equation}
+X_i=H^{-1}(U_{X,i})=H^{-1}(\phi(X_i^*)),
+W_i=L^{-1}(U_{W,i})=L^{-1}(\phi(W_i^*))
+\end{equation}
+
+where $\xi_i^*$ and $X_i^*$ are correlated ($\rho_{x\xi} = 0.5$), generating the endogeneity problem; $W_i^*$ is
+exogenous and uncorrelated with $\xi_i^*$; $W_i^*$ and $X_i^*$ are correlated ($\rho_{xw} = 0.5$), and thus $W_i$ and $X_i$ are correlated. We consider two different estimation methods: (1) random-effects Poisson regression, (2) the proposed 2sCOPE-CountML and (3) 2sCOPE-CountQML. We set the sample size T = 3000, and generate 1000 data sets as replicates using the DGP above.
+
+In the simulation, we generate observable variables where $X_i$ is drawn as a mixture of two normal distributions, specifically $N(-5, 1)$ and $N(5, 1)$ with equal mixing proportions, and $W_i$ is derived from an exponential distribution with a rate parameter of 1. The heterogeneity term is constructed as:
+
+\begin{equation}
+\xi_i = \tau_i + \upsilon_i,
+\end{equation}
+
+where $\tau_i$ follows a normal distribution and $\upsilon_i$ is a nonnormally distributed component sampled from an exponential distribution with rate parameter 5 and shifted by subtracting its mean $\frac{1}{5}$. The count outcome $Y_i$ is generated according to:
+
+\begin{equation}
+\log\left(E(Y_i \mid X_i, W_i, \tau_i, \upsilon_i)\right)
+= \mu + X_i\alpha + W_i\beta + \tau_i + \upsilon_i
+= 1 + 1 \cdot X_i + (-1) \cdot W_i + \tau_i + \upsilon_i
+\end{equation}
+
+Subsequently, models are estimated across all generated datasets, yielding the empirical distributions of the parameter estimates. In line with Yang et al.'s methodology \cite{yang_addressing_2024}, we quantify estimation bias through the $t_{bias}$ metric, which is derived by dividing the absolute deviation of the sampling distribution's mean from the true parameter value by the standard error (SE) of the estimate. Thus, this $t_{bias}$ metric serves as a measure of the magnitude of bias in relation to the sampling error.
+
+\begin{table}[htbp]
+\centering
+\caption{Results of the simulation study comparing Naive QML, 2sCOPE-CountQML, and 2sCOPE-CountML.}
+\label{tab:sim_1}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l@{\hskip 0.5in}l@{\hskip 0.25in}r@{\hskip 0.15in}r@{\hskip 0.15in}r@{\hskip 0.5in}r@{\hskip 0.15in}r@{\hskip 0.15in}r@{\hskip 0.5in}r@{\hskip 0.15in}r@{\hskip 0.15in}r}
+\toprule
+& & \multicolumn{3}{c}{Naive QML} & \multicolumn{3}{c}{2sCOPE-CountQML} & \multicolumn{3}{c}{2sCOPE-CountML} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+\textbf{Param} & \textbf{True} & \textbf{Mean} & \textbf{SE} & \(\mathbf{t_{bias}}\) & \textbf{Mean} & \textbf{SE} & \(\mathbf{t_{bias}}\) & \textbf{Mean} & \textbf{SE} & \(\mathbf{t_{bias}}\) \\
+\midrule
+\(\mu\) (Intercept) & 1.00 & 1.198 & 0.205 & 0.967 & 1.316\textsuperscript{\textdagger} & 0.171 & 1.848 & 1.002 & 0.052 & 0.032 \\
+\(\alpha\) (Endog.) & 1.00 & 1.481 & 0.092 & 5.209 & 1.031 & 0.159 & 0.198 & 0.996 & 0.036 & 0.119 \\
+\(\beta\) (Exog.) & -1.00 & -1.337 & 0.104 & 3.229 & -1.011 & 0.130 & 0.085 & -1.003 & 0.045 & 0.068 \\
+\(\delta\) (CCF) & 0.67 & -- & -- & -- & 0.636 & 0.238 & 0.128 & 0.675 & 0.078 & 0.106 \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{0.5em}
+\noindent\textsuperscript{\textdagger}\textit{The intercept for 2sCOPE-CountQML is not directly comparable to the true value of 1.0 as it correctly absorbs the mean of the non-parametric error component, \(E[\exp(\tilde{e}_i)]\).}
+\end{table}
+
+The simulation results summarized in Table~\ref{tab:sim_1} clearly illustrate the performance of the three methods in the presence of an endogenous regressor and nonnormally distributed heterogeneity ($\upsilon_i$). The Benchmark (naive) QML method, which ignores endogeneity, exhibits substantial bias, particularly in estimating the effect of the endogenous regressor $\alpha$ ($t_{bias}=5.209$) and the exogenous regressor $\beta$ ($t_{bias}=3.229$).
+
+The 2sCOPE-CountQML method, which relaxes the distributional assumption for the heterogeneity term $\upsilon_i$, also exhibits markedly reduced bias for the regression parameters ($t_{bias}=0.198$ for $\alpha$ and $t_{bias}=0.085$ for $\beta$), significantly outperforming the Benchmark QML. The observed difference in the intercept estimate for 2sCOPE-CountQML (1.316 vs. the true value of 1.0) is expected, as the intercept now captures the additional term $\log(E[\exp(\tilde{e}_i)])$, reflecting the incorporation of the nonnormal $\upsilon_i$ component in the model.
+
+Despite the assumption of a fully normal heterogeneity term was intentionally violated by DGP, the proposed 2sCOPE-CountML method also achieves nearly unbiased estimates for both the endogenous ($t_{bias}=0.119$) and exogenous ($t_{bias}=0.058$) regressors. As expected, the ML estimator is far more efficient, with standard errors that are substantially smaller than those of the QML model (e.g., 0.036 vs. 0.159 for $\alpha$.
+
+Overall, both 2sCOPE-based methods effectively mitigate endogeneity bias, with the 2sCOPE-CountML estimators more efficient due to stronger distributional assumptions.
+
+\subsection{Application 1: Effect of Perinatal Smoking on Birth Weight}
+In this section, we use the IV-based estimator as a benchmark to test the validity of our proposed method in real-world settings. We illustrate the applicability of our proposed methods using a birthweight dataset provided by Mullahy \cite{mullahy_instrumental-variable_1997} and compare our results with the IV count data model implemented in the same study.
+
+The dataset consists of a subsample comprising 1388 observations on birthweights and their corresponding covariates, extracted from the Child Health Supplement to the 1988 National Health Interview Survey. The objective of the study is to determine the role of maternal smoking during pregnancy, measured as the typical number of cigarettes smoked per day during pregnancy on the birthweight. It is proposed that certain unobserved physiological factors such as the mother's genetic traits, nutrition and health, are expected to exhibit correlations with determinants of birthweight. Following Mullahy \cite{mullahy_instrumental-variable_1997}, the exogenous regressors are birth order (PARITY), race (WHITE, dummy variable), child’s sex (MALE, dummy variable). The vector of instrumental variables comprises PARITY, WHITE, MALE , as well as covariates posited to influence maternal smoking behavior but without direct impact on birthweight: maternal educational attainment, paternal educational attainment, family income and the state excise tax levied per pack of cigarettes. This allows us to test the performance of the proposed 2sCOPE-CountML and 2sCOPE-CountQML methods in an empirical setting where a good IV exists.
+
+We estimate the model using Poisson regression, Mullahy’s IV count model, and the proposed 2sCOPE-CountML method. The model specification for the 2sCOPE-CountML approach is formalized as follows:
+
+\begin{equation}
+log(E(BirthWeight_i|CIGARETTES_i,W_i,\xi_i))=\mu+CIGARETTES_i\cdot\alpha+W_i'\beta+\xi_i
+\end{equation}
+where:
+\begin{itemize}
+    \item $i = 1,2, ..., N$ indexes individual observation.
+    \item $\text{BirthWeight}$ is the dependent variable representing the birth weight of newborns in pounds.
+    \item $\text{CIGARETTES}$ denotes the average number of cigarettes smoked by the mother per day during pregnancy.
+    \item $W_i$ includes all exogenous regressors that are $\text{PARITY}$, $\text{WHITE}$, and $\text{MALE}$.
+    \item $\alpha, \beta$ are the parameters to be estimated.
+    \item $\xi_i$ is the unobservable heterogeneity.
+\end{itemize}
+
+Figure~\ref{hist_cig} shows the histograms of the number of cigarettes smoked per day during pregnancy. The result of the Kolmogorov-Smirnov test, with a D statistic of $0.48389$ and a p-value of $2.2*10^{-16}$ suggest that cigarettes smoked per day during pregnancy is not normally distributed.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/hist_cig.png} % Ensure this file is in an 'images' folder
+    \caption{Histogram of the number of cigarettes smoked per day during pregnancy.}
+    \label{hist_cig}
+\end{figure}
+
+For the 2sCOPE-CountML and 2sCOPE-CountQML methods, we use the copula transformation of the CIGARETTES, denoted as CIGARETTES*, $CIGARETTES*= \phi^{-1}( \hat{H}(CIGARETTES))$. Similarly, other “generated regressors” are copula transformation of PARITY*,WHITE* and MALE* $PARITY* = \phi^{-1}( \hat{L_1}(PARITY))$, $WHITE* = \phi^{-1}( \hat{L_2}(WHITE))$ and $MALE* = \phi^{-1}( \hat{L_3}(MALE))$ .
+
+In the first stage, we regress CIGARETTES* on PARITY*, WHITE* and MALE, and then add the first stage residual as the copula-generated control function to the outcome regression (Mixed Poisson regression). $\hat{H}$,$\hat{L_1}$,$\hat{L_2}$ and $\hat{L_3}$ are all estimated CDFs using the univariate empirical distribution for each regressor. Standard errors of parameter estimates are obtained using bootstrap.
+
+A notable finding from the analysis (Table~\ref{tab:birthweight}) is that the estimated impact of maternal smoking on birth weight outcomes is significantly more pronounced when assessed through the IV-count, 2sCOPE-CountML and 2sCOPE-CountQML methods compared to the Poisson Regression. Specifically, the estimated coefficients for the effect of smoking on birth weight, obtained using the IV-Count (-0.0099) and 2sCOPE-CountML and 2sCOPE-CountQML (-0.008) methods, are approximately twice as large as the coefficient estimated with the Poisson regression method (-0.0046). This discrepancy highlights the impact of endogeneity concerns that the original Poisson regression fails to adequately address.
+
+IV-Count, 2sCOPE-CountML and 2sCOPE-CountQML methods, by providing higher magnitude estimates, suggest a more substantial negative effect of maternal smoking on birth weights, highlighting the critical role of addressing endogeneity in uncovering the true impact of risk factors in observational studies. The 2sCOPE-CountML and 2sCOPE-CountQML methods, in particular, stand out for their ability to closely approximate the IV-based estimates, affirming their validity and effectiveness in real-world settings where traditional IV approaches may face limitations due to the scarcity of suitable instruments.
+
+\begin{table}
+\centering
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llllllllllllll}
+\toprule
+                      &
+                      \multicolumn{3}{c}{ Poisson Regression}  &
+                      \multicolumn{3}{c}{IV-Count}  &
+                      \multicolumn{3}{c}{2sCOPE-CountML} &
+                      \multicolumn{3}{c}{2sCOPE-CountQML} \\
+         \cmidrule(rl){2-4}               \cmidrule(rl){5-7} \cmidrule(rl){8-10} \cmidrule(rl){11-13}
+Variable &Est   & SE   & t-value &Est   & SE   & t-value  &Est   & SE   & t-value  &Est   & SE   & t-value  \\
+\midrule
+CIGARETTES                    & -0.0046      & 0.001     & 5.6        & -0.0099      & 0.003        &   -3.46       & -0.008      & 0.003 &-2.165         & -0.008        & 0.003      &   -2.260        \\
+PARITY                       & 0.014    & 0.005     & 2.9        & 0.018      & 0.005         & 3.33        & 0.016      &  0.005 &  2.967         &    0.016        & 0.005      &  3.054         \\
+WHITE                       & 0.056     & 0.012     & 4.7         & 0.054     &  0.012       &  4.44        &  0.057      &  0.011      &  5.031     &  0.055        & 0.011       &  4.940           \\
+MALE                       &0.026    & 0.009       &  2.9       & 0.027      & 0.009         & 2.95         &  0.026      &  0.009  &  2.834       &      0.026     &    0.009     &    2.888        \\
+CONSTANT                       & 4.70 &0.015       & 322.3       & 4.71       &  0.016       &  295.8        & 4.697       & 0.015 & 303.9           &  4.709        &0.015        & 310.62           \\
+ \bottomrule
+ \end{tabular}
+ }
+\caption{Estimation Results: birthweight study}
+\label{tab:birthweight}
+\end{table}
+
+\subsection{Application 2: Effect of GC on Infection in SLE Patients}
+
+In the second empirical example, administrative data is leveraged to ascertain the causal impact of glucocorticoid (GC) use on the incidence of severe infections among patients diagnosed with systemic lupus erythematosus (SLE). This analysis uses data sourced from Population Data BC and implements the definition of incident SLE patients\cite{zhao_increased_2021}. Specifically, The case definition of incident SLE included the following:
+(i) age $\geq$ 18 years; (ii) two principal International Classification of Disease, Ninth Revision, Clinical Modification (ICD-9-CM 710.0) or ICD Tenth Revision, Clinical Modification (ICD-10-CM M32.1, M32.8, M32.9) codes for SLE at least 2 months apart within 2 years from any type of physician or hospital visit; and (iii) no SLE diagnosis in a 7-year run-in period prior to the first ICD code for SLE to ensure incident SLE cases. Of the SLE patients, $99.4\%$ had at least one of the two ICD codes diagnosed by rheumatologists or from the hospitalization dataset \cite{li_impact_2021}. This definition has $97.6\%$ sensitivity and $97.5\%$ positive predictive value in the Swedish registry data \cite{arkema_case_2016}. The date of the second ICD in the pair of ICD codes to confirm SLE was defined as the SLE diagnosis date. Once a patient was confirmed to have incident SLE, a look-back algorithm was applied to search for SLE-related resource use in the patient’s history. The date of the first-ever ICD code for SLE was defined as the index date (i.e. SLE onset date), which was the start of the study follow-up for an SLE patient. The treatment variable is represented by the cumulative dosage of GC over a 5-year follow-up after the index date, while the outcome variable is defined as the count of severe infections necessitating hospital admission or those that transpire during a hospital stay, as described in \cite{lacaille_use_2008}, over a 10-year follow-up period after the index date. Fifty-eight different types of infections were selected a priori by a panel of experts and identified using ICD-9 and ICD-10 codes \cite{lacaille_use_2008}. We chose infections necessitating hospitalization as this case definition has a $95.4\%$ positive predictive value to identify severe infections.
+
+Conventional studies aiming to investigate the intended effects of glucocorticoid (GC) use are beset with challenges stemming from residual confounding due to unmeasured variables. These unaccounted for factors include variables such as serum cholesterol levels, weight, blood pressure, eating habits, measures of cognitive and physical functioning, body mass index, physical activity, smoking habits, and alcohol intake, which are not captured in administrative data \cite{walker_confounding_1996,brookhart_preference-based_2007}. These omissions can obscure the true effects of GC treatment. Therefore, the non-experimental nature of the data introduces the risk of endogeneity in the treatment variable, which in this case is the physician's prescription of GC. Recent research has demonstrated significant disparities among physicians in their preference for prescribing GC in comparison to non-selective nonsteroidal anti-inflammatory drugs (NSAIDs) and physician preferences have been used as an IV in several pharmacoepidemiological studies \cite{boef_physicians_2016,brookhart_evaluating_2006}. Physician preference, though not directly observable in administrative data, is constructed using a multi-step process. First, for each SLE patient, all physicians who prescribed GC to them during the 5-year follow-up period after the index date are identified. To meet the exclusion restriction required for a valid IV, data on GC prescriptions from these physicians before the index date are then gathered, focusing exclusively on their non-SLE patients. For each physician, the average GC dosage prescribed to non-SLE patients before the index date is calculated. Finally, the IV for each SLE patient is computed as the sum of these average GC dosages, considering only those physicians who prescribed GC to the patient during the 5-year follow-up period. This approach ensures that the IV reflects the physicians' prescribing tendencies of GC prior to the index date, based on their treatment of non-SLE patients.
+
+The set of exogenous regressors includes sex (Male vs. Female), age, and residence (rural vs. non-rural), neighbourhood income, the modified Romano Charlson comorbidity index for administrative data, baseline medication use categorized as ever use or never use (hormone replacement therapy (HRT), Anti-diabetic medications, cyclooxygenase-2 [Cox-2]) and hypertension.
+
+Using administrative data, this study identifies a cohort of 10,746 incident SLE patients. We model the number of severe infections with endogenous GC treatment using the proposed 2sCOPE-CountML 2sCOPE-CountQML methods to estimate the regression parameters. The model specification is formalized as follows:
+
+\begin{equation}
+log(E(SevereInfections_i|GC_i,W_i,\xi_i))=\mu+GC_i\cdot\alpha+W_i'\beta+\xi_i
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $\text{SevereInfections}$ represents the count of severe infections for a patient over a 1-year follow-up period.
+    \item $\text{GC}$ denotes the cumulative dosege of glucocorticoids administered to a patient over a 1-year follow-up period.
+   \item $W$ includes all exogenous regressors such as $\text{Sex}$, $\text{Age}$, $\text{RuralResidence}$, $\text{Income}$, Hermore Replacement Therapy (HRT), Cyclooxygenase-2, Hypertension and Charlson comorbidity index (CCI).
+    \item $\alpha, \beta$ are the parameters to be estimated.
+    \item $\xi$ is the unobservable heterogeneity.
+\end{itemize}
+
+Figure~\ref{hist_gc} shows the histograms of the cumulative dose of GC which is continuous and nonnormally distributed.
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/hist_gc.png} % Ensure this file is in an 'images' folder
+    \caption{Histogram of cumulative dose of GC }
+    \label{hist_gc}
+\end{figure}
+
+We apply a copula transformation to the endogenous variable GC, denoted as $GC^* = \phi^{-1}(\hat{H}(GC))$, and similarly transform all exogenous regressors: $Sex^* = \phi^{-1}(\hat{L_1}(Sex))$, $Age^* = \phi^{-1}(\hat{L_2}(Age))$, $RuralResidence^* = \phi^{-1}(\hat{L_3}(RuralResidence))$, $Income^* = \phi^{-1}(\hat{L_4}(Income))$, $CCI^* = \phi^{-1}(\hat{L_5}(CCI))$, $HRT^* = \phi^{-1}(\hat{L_6}(HRT))$, $AntiDiabeticMedications^* = \phi^{-1}(\hat{L_7}(AntiDiabeticMedications))$, $Cyclooxygenase-2^* = \phi^{-1}(\hat{L_8}(Cyclooxygenase-2))$, and $Hypertension^* = \phi^{-1}(\hat{L_9}(Hypertension))$.
+
+In the first stage, we regress $GC^*$ on the set of transformed exogenous variables ($Sex^*, Age^*, \dots, Hypertension^*$). The first-stage residual is then added as the copula-generated control function to the second-stage outcome regression. For all transformations, the underlying cumulative distribution functions, $\hat{H}(\cdot)$ for the endogenous regressor and $\hat{L}_j(\cdot)$ for each of the nine exogenous regressors, are estimated using the nonparametric empirical distribution. Standard errors for the final parameter estimates are obtained via bootstrapping.
+
+Table~\ref{tab:infection} encapsulates the estimation outcomes derived from modeling the number of severe infections with endogenous GC treatment through three distinct methods: Poisson regression, an IV-count approach utilizing the "ivpoisson" module in Stata, and the proposed 2sCOPE-CountML and 2sCOPE-CountQML methods.
+
+In the Mixed Poisson Regression model, the estimated coefficient for GC is 0.025, with a z-value of 7.31, indicating a strong and statistically significant positive association between glucocorticoid use and the outcome. This suggests that higher GC usage is associated with a significant increase in the count of infections. However, this model ignores the endogeneity problem, which may result in biased estimates if the assumption does not hold.
+
+The 2sCOPE-CountML and 2sCOPE-CountQML models, which correct for endogeneity using a copula-based approach rather than relying on external instruments, yield more moderate but still significant estimates for GC. In these models, the coefficient for GC is 0.010 and 0.011, respectively, with z-values of 2.1 and 2.7. These results suggest that while the effect of GC on the outcome remains positive and significant, its magnitude is lower than in the uncorrected Mixed Poisson model. The consistency of the GC effect in the 2sCOPE models highlights the strength of this copula approach in dealing with endogeneity without the need for external instruments.
+
+The IV-Count model, which uses instrumental variables to address endogeneity, produces a smaller, statistically insignificant effect for GC (coefficient = 0.006, z = 0.673). While the effect size is consistent with the positive associations found in the 2sCOPE-CountML and 2sCOPE-CountQML models, the lack of significance in the IV-Count model likely stems from weak instrumentation. Weak instruments fail to adequately explain the variation in the endogenous variable (GC), resulting in larger standard errors and imprecise estimates. This reduces the model's ability to detect statistically significant effects, even though the effect size remains positive.
+
+\begin{table}
+\centering
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llllllllllllll}
+\toprule
+                      &
+                      \multicolumn{3}{c}{Mixed Poisson Regression}  &
+                      \multicolumn{3}{c}{IV-Count}  &
+                      \multicolumn{3}{c}{2sCOPE-CountML} &
+                      \multicolumn{3}{c}{2sCOPE-CountQML} \\
+         \cmidrule(rl){2-4} \cmidrule(rl){5-7} \cmidrule(rl){8-10} \cmidrule(rl){11-13}
+Variable & Est    & SE    & z-value & Est    & SE    & z-value  & Est    & SE    & z-value  & Est    & SE    & z-value \\
+\midrule
+GC & 0.025 & 0.003 & 7.31 & 0.003 & 0.146 & 0.02 & 0.010 & 0.005 & 2.1 & 0.011 & 0.00004 & 2.7 \\
+Age & -0.001 & 0.001 & -0.69 & -0.002 & 0.005 & -0.45 & -0.001  & 0.002 & -0.89 & -0.002 & 0.002 & -0.99 \\
+Sex & -0.178 & 0.064 & -0.28 & 0.007 & 0.298 & 0 & -0.001 & 0.065 & -0.02& 0.006 & 0.070& 0.08 \\
+Rural & 0.197 & 0.060 & 3.27 & 0.198 & 0.239 & 0.83 & 2.000 & 0.060 & 3.28 & 1.868 & 0.066 & 2.85 \\
+Income & -5.872 & 0.016 & -3.61 & -0.055 & 0.248 & -2.21 & -0.062 & 0.016 & -3.71 & -0.062 & 0.018 & -3.39 \\
+Hypertension & 0.242 & 0.060 & 4.00 & 0.222 & 0.111 & 2.00 & 0.255 & 0.061 & 4.16 & 0.235 & 0.065 & 3.58 \\
+HRT & -0.093 & 0.085 & -1.09 & -0.043 & 0.251 & -0.17 & -0.060 & 0.087 & -0.68 & -0.001 & 0.094 & 0.00 \\
+Charlson comorbidity index & 0.101 & 0.018 & 5.58 & 0.138 & 0.075 & 1.84 & 0.107 & 0.018 & 5.83 & 0.092 & 0.017 & 5.26 \\
+Anti-diabetic medications& -0.189 & 0.103 & 1.84 & 0.185 & 0.413 & 0.45 & 0.207 & 0.105 & 1.98 & 0.156 & 0.109 & 1.439\\
+Cyclooxygenase-2  & -0.048 & 0.104 & -0.47 & -0.065 & 0.146 &-0.44 & -0.045 & 0.106 & -0.43 & -0.093 & 0.120 & -0.78 \\
+CONSTANT & -0.109 & 0.089 & -1.2 & 0.278 & 0.518 & 0.54 & -0.063 & 0.086 & -0.74 & 0.228 & 0.093 & 2.45 \\
+\bottomrule
+\end{tabular}
+}
+\caption{Estimation Results: infection study}
+\label{tab:infection}
+\end{table}
+
+\section{Conclusion}
+In this study, by combining the copula and (Quasi)Poisson regression, we have extended the 2sCOPE originally developed by Yang et al. \cite{yang_addressing_2024} to count outcomes. We make three primary contributions. First, we introduce two distinct but complementary estimators: the robust 2sCOPE-CountQML, which relaxes distributional assumptions on the structural error, and the efficient 2sCOPE-CountML, which leverages a full likelihood approach. Second, we provide the first formal theoretical proofs for the consistency of these copula-based estimators for count outcomes, filling a significant gap in the econometric literature. Finally, our theoretical and empirical analyses affirm that this new framework provides a powerful and practical instrument-free solution to draw credible causal inferences from observational count data where traditional methods might fail.
+
+A particularly noteworthy finding from our simulation study is the remarkable performance of the 2sCOPE-CountML estimator. This method produced nearly unbiased and highly efficient estimates, even though its assumption of a fully normal heterogeneity term was intentionally violated by our DGP, which included a non-normal component. While the robust 2sCOPE-CountQML method performed as expected by correcting the endogeneity bias, the ML estimator was not only equally accurate but substantially more efficient. This surprising robustness suggests that the full maximum likelihood approach, implemented via a generalized linear mixed-effects model, may be a robust and practical option even in settings where its underlying distributional assumptions are not perfectly met.
+
+The empirical evidence, derived from simulation studies and real-world applications to birth weight and infection data, attests to the method's efficacy. Notably, both the 2sCOPE-CountML and 2sCOPE-CountQML models produce estimates that closely mirror those obtained via IV-count methods, highlighting its potential in settings where traditional IV approaches face practical limitations, such as the absence of suitable IVs. This alignment of the results obtained from the 2sCOPE-CountML and 2sCOPE-CountQML models and those derived from IV-count model is particularly pronounced when comparing the substantial biases evident in standard Poisson regression outcomes, demonstrating the importance of addressing endogeneity to uncover the causal effects of interest.
+
+However, it is imperative to recognize the limitations inherent in our approach. First, a significant limitation of the 2sCOPE-CountML and 2sCOPE-CountQML models stems from the need to specify a parametric first-stage auxiliary model. This initial stage requires explicitly modeling how the endogenous regressor depends on the exogenous variables and specifies the first stage regression for this relationship. The validity of the entire endogeneity correction, therefore, hinges on this specification being correct. If the model describing the influence of the exogenous variables is misspecified, the generated control function will be biased, leading to inconsistent estimates in the structural model. Additionally, the model's performance depends on the informative nature of the distributions of the endogenous regressors, a condition that may not be met by variables following Bernoulli or other discrete distributions with limited support. Lastly, a key structural assumption underlying both the 2sCOPE-CountML and 2sCOPE-CountQML models is the linear relationship between the log of the expected count and the linear combination of the regressors. However, this linearity assumption has not found widespread use in real-world scenarios and exists primarily in theoretical studies. Therefore, the risk of structual model misspecification may potentially limit its applicability to scenarios where the relationship between variables is inherently nonlinear.
+
+Future research endeavors should pivot towards more adaptable frameworks that could circumvent these constraints. Investigating non-parametric modeling of the cumulative distribution of endogeneous variable given the exogenous variable offers the potential to accommodate nonlinear dynamics without heavy reliance on functional form restrictions of the first stage regression. Moreover, while our current study is confined to count outcomes, broadening this inquiry to encompass other response models within the generalized linear model spectrum would enrich our understanding of the copula correction's versatility and applicability across diverse empirical contexts.
+
+In summary, despite the acknowledged limitations, both the 2sCOPE-CountML and 2sCOPE-CountQML models emerge as robust tools for addressing endogeneity in count data analyses, especially in instances where traditional instrumental variables are elusive. This method not only enhances the reliability of causal inferences drawn from observational data but also opens new pathways for methodological advancements for count data.
+
+\section*{Acknowledgements}
+The authors wish to thank John Mullahy for generously providing the dataset used in the birthweight application. All remaining errors are our own.
+
+% -------------------------
+% CHAPTER APPENDICES
+% -------------------------
+% Note: In a thesis, these can either be at the end of the chapter as sections
+% or at the end of the thesis. Here they are included as sections for flow.
+
+\section*{Appendix: Proofs}
+
+\subsection*{Proof of overdispersion caused by the unobserved heterogeneity}
+\label{app:overdispersion}
+Overdispersion arises because the unobserved heterogeneity $\xi_i$ introduces additional variability in the count outcome.
+Consider the model in Equation \eqref{eq:Main}:
+\begin{equation*}
+\log(E(Y_i|X_i,W_i,\xi_i))=\mu+X_i\cdot\alpha+W_i'\beta+\xi_i
+\end{equation*}
+where $\xi_i$ is the unobservable heterogeneity. The conditional variance of $Y_i$ given $X_i$ and $W_i$ is derived as follows:
+\begin{align*}
+    Var(Y_i|X_i,W_i) &= E[Var(Y_i|X_i,W_i,\xi_i)|X_i,W_i] + Var(E[Y_i|X_i,W_i,\xi_i]|X_i,W_i) \\
+    &= E[E(Y_i|X_i,W_i,\xi_i)|X_i,W_i] + Var(E[Y_i|X_i,W_i,\xi_i]|X_i,W_i) \\
+    &= E(Y_i|X_i,W_i) + Var(\exp(\mu + X_i\alpha + W_i'\beta + \xi_i)|X_i,W_i) \\
+    &= E(Y_i|X_i,W_i) + [\exp(\mu + X_i\alpha + W_i'\beta)]^2 Var(\exp(\xi_i)|X_i,W_i) \\
+    &= E(Y_i|X_i,W_i) + E(Y_i|X_i,W_i)^2 Var(\exp(\xi_i)|X_i,W_i)\\
+    &= E(Y_i|X_i,W_i) + E(Y_i|X_i,W_i)^2 Var(\exp(\xi_i)|X_i)
+\end{align*}
+As long as $\xi_i$ is a random variable (correlated with $X_i$or not), the term $Var(\exp(\xi_i)|X_i)$ will be positive As a result, the variance of $Y_i$ given $X_i$ and $W_i$ exceeds its mean, indicating overdispersion.
+
+\subsection*{Proof of Consistency}
+\label{app:proof}
+
+\begin{theorem}[Consistency of the 2sCOPE-CountML and 2sCOPE-CountQML Estimators]
+Under the assumptions of the 2sCOPE-CountQML and 2sCOPE-CountML models as specified in the Methods section, namely:
+\begin{enumerate}
+    \item The structural model for the conditional mean is correctly specified as per Equation \eqref{eq:Main}.
+    \item The joint distribution of the copula-transformed regressors and the normal component of heterogeneity follows the trivariate Gaussian copula model in Equation \eqref{eq:GaussianCopula2}.
+    \item The necessary rank conditions for the first and second-stage estimators hold (ensured by sufficient non-normality in either $X_i$ or $W_i$).
+\end{enumerate}
+The two-step estimators $(\hat{\alpha}, \hat{\beta})$ for the 2sCOPE-CountQML and 2sCOPE-CountML models are consistent for the true parameters $(\alpha, \beta)$.
+\end{theorem}
+
+\begin{proof}
+The 2sCOPE-Count estimators are two-step M-estimators. Following the framework in Wooldridge (2010), consistency is established by showing that the second-stage estimation problem is correctly specified and identified, given a consistent first-stage estimation of the generated regressor.
+
+\subsubsection*{1. First Stage: Consistent Estimation of the Control Function}
+The first stage involves estimating the copula control function, $\epsilon_i$. This is derived from the first-stage regression \eqref{eq:firststage}: $X_i^* = W_i^{*'} \gamma + \epsilon_i$. The variables $X_i^*$ and $W_i^*$ are transformations based on the empirical cumulative distribution functions (ECDFs) of $X_i$ and $W_i$. Since the ECDF is a consistent estimator of the true CDF, the copula-transformed variables $\hat{X}_i^*$ and $\hat{W}_i^*$ are consistent estimates of their population counterparts.
+
+The regression of $\hat{X}_i^*$ on $\hat{W}_i^*$ provides a consistent estimate, $\hat{\gamma}$, for the population projection coefficient $\gamma$. Therefore, the first-stage residuals, $\hat{\epsilon}_i = \hat{X}_i^* - \hat{W}_i^{*'} \hat{\gamma}$, are consistent estimators for the true unobserved control function values, $\epsilon_i$.
+
+\subsubsection*{2. Second Stage: Correct Specification and Identification}
+The core of the proof is to show that the second-stage estimating equation is correctly specified once we control for the true $\epsilon_i$.
+
+\paragraph{For 2sCOPE-CountQML:}
+
+The consistency of a Quasi-Maximum Likelihood Estimator (QMLE) depends on the correct specification of the conditional mean, a condition violated in the original model due to endogeneity. The second-stage model resolves this issue by specifying the conditional mean as:
+
+$$E(Y_i \mid X_i, W_i, \epsilon_i) = \exp(\mu^* + X_i \alpha + W_i' \beta + \delta \epsilon_i)$$
+This specification is correct if the new composite error term, $\tilde{e}_i$ from Equation \eqref{eq:structural_QML}, has a conditional mean of zero given the regressors. That is, we must show $E(\tilde{e}_i \mid X_i, W_i, \epsilon_i) = 0$.
+
+From the Cholesky decomposition in Equation \eqref{eq:GaussianCopula_rewritten2}, we know:
+\begin{itemize}
+    \item $X_i^*$ and $W_i^*$ are functions of only $\omega_{1,i}$ and $\omega_{2,i}$, so are the untransformed counterparts $X_i$ and $W_i$.
+    \item The control function $\epsilon_i$ is a function of only $\omega_{2,i}$.
+    \item The new error term $\tilde{e}_i$ is a function of $\omega_{3,i}$ and the non-parametric term $\upsilon_i$.
+\end{itemize}
+By construction, $\omega_{3,i}$ is independent of $\omega_{1,i}$ and $\omega_{2,i}$. We also assume that the non-parametric error component $\upsilon_i$ is uncorrelated with the endogenous variable and, by extension, the control function. Therefore, $\tilde{e}_i$ is uncorrelated with $(X_i, W_i, \epsilon_i)$.  Including the CCF thus breaks the problematic correlation that caused endogeneity.
+\paragraph{For 2sCOPE-CountML:}
+The consistency of the MLE depends on the correct specification of the conditional density of $Y_i$. In the ML model, the final error term is a function of only $\omega_{3,i}$ (see Equation \eqref{eq:yt_epsilon}), which follows a standard normal distribution. By the same logic as above, $\omega_{3,i}$ (and the final error term) is uncorrelated with the regressors $(X_i, W_i, \epsilon_i)$. Therefore, The marginal likelihood, obtained by integrating out $\omega_{3,i}$ and adding CCF as an addtional regressor, is correctly specified.
+
+\paragraph{Conclusion:}
+Because the first-stage estimator of the control function is consistent, and the second-stage conditional mean (for  2sCOPE-CountQML) or conditional density (for 2sCOPE-CountML) is correctly specified and identified, the resulting two-step estimators for $\alpha$ are consistent.
+\end{proof}
