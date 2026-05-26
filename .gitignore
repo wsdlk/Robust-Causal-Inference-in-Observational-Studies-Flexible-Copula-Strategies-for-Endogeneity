@@ -1,0 +1,25 @@
+# LaTeX build files
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.nav
+*.snm
+*.vrb
+
+# Generated PDFs, unless you intentionally want to version them
+*.pdf
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
